@@ -1,6 +1,6 @@
 # Handoff: what's done and what's next
 
-Last updated: 2026-12-14 (after PR #16, error handling)
+Last updated: 2026-12-14 (after PR #17, refresh button)
 
 ## Done
 
@@ -20,16 +20,17 @@ Last updated: 2026-12-14 (after PR #16, error handling)
 | #13 | Handoff notes (this file) and `CLAUDE.md` updated for platforms and bus stops |
 | #14 | Lint tidy-up: removed unused template colours and the repeated activity label, moved the Retrofit version into `libs.versions.toml` (no upgrades). Lint went from 16 warnings to 6. |
 | #16 | Error handling: failures now show "No internet connection", "Couldn't reach Auckland Transport" or "Something went wrong" instead of "No departures to show". |
+| #17 | Refresh button: reloads the departures (shows "Loading..." meanwhile) and doubles as retry after an error. Greyed out while loading, so repeated taps don't start several loads. |
 
 ## Next steps (suggested order)
 
 1. **Keep the screen when the phone rotates.** UI state currently lives in
    `remember { mutableStateOf(...) }` in `MainActivity.kt`, so a rotation reloads it.
-2. **Refresh / retry button.** After an error (or to update times), the only option is
-   to reopen the app.
-3. **Stop picker.** Let the user choose the stop instead of the hard-coded
+   Moving it into a ViewModel would fix this; the refresh counter (`refreshCount`) would
+   move there too.
+2. **Stop picker.** Let the user choose the stop instead of the hard-coded
    `DEFAULT_STOP_ID`.
-4. **Home screen widget (Glance).** The widget the project is named after.
+3. **Home screen widget (Glance).** The widget the project is named after.
 
 Optional, any time:
 
