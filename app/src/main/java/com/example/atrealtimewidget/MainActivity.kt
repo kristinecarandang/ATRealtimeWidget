@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -27,12 +28,23 @@ class MainActivity : ComponentActivity() {
         setContent {
             ATRealtimeWidgetTheme {
                 var state by remember { mutableStateOf<DepartureUiState>(DepartureUiState.Loading) }
-                LaunchedEffect(Unit) {
+                // Goes up by 1 on each Refresh tap; the load below re-runs whenever it changes.
+                var refreshCount by remember { mutableIntStateOf(0) }
+                LaunchedEffect(refreshCount) {
                     val result = withContext(Dispatchers.IO) { loadDepartureBoard(DEFAULT_STOP_ID) }
                     state = toUiState(result)
                 }
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    DepartureScreen(state = state, modifier = Modifier.padding(innerPadding))
+                    DepartureScreen(
+                        state = state,
+                        modifier = Modifier.padding(innerPadding),
+                        onRefresh = {
+                            if (canRefresh(state)) {
+                                state = DepartureUiState.Loading
+                                refreshCount++
+                            }
+                        }
+                    )
                 }
             }
         }

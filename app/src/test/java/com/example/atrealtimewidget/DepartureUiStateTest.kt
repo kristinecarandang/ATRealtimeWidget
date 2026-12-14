@@ -30,4 +30,25 @@ class DepartureUiStateTest {
         val result = Result.failure<DepartureBoard>(IllegalStateException("oops"))
         assertEquals(DepartureUiState.Failed(LoadError.Unknown), toUiState(result))
     }
+
+    @Test
+    fun loading_cannotRefresh() {
+        assertEquals(false, canRefresh(DepartureUiState.Loading))
+    }
+
+    @Test
+    fun loaded_canRefresh() {
+        val board = DepartureBoard("Onehunga Train Station", listOf(row))
+        assertEquals(true, canRefresh(DepartureUiState.Loaded(board)))
+    }
+
+    @Test
+    fun noDepartures_canRefresh() {
+        assertEquals(true, canRefresh(DepartureUiState.NoDepartures))
+    }
+
+    @Test
+    fun failed_canRefreshToRetry() {
+        assertEquals(true, canRefresh(DepartureUiState.Failed(LoadError.NoInternet)))
+    }
 }

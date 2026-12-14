@@ -16,3 +16,6 @@ fun toUiState(result: Result<DepartureBoard>): DepartureUiState =
         },
         onFailure = { error -> DepartureUiState.Failed(loadErrorFor(error)) }
     )
+
+// Refresh is allowed unless a load is already running, so repeated taps don't start several loads.
+fun canRefresh(state: DepartureUiState): Boolean = state !is DepartureUiState.Loading

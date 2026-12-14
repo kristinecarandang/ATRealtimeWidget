@@ -61,6 +61,10 @@ These are the checks CI runs on every PR to `main` (`.github/workflows/pr-checks
    `IOException` (no internet, timeout) → "No internet connection", `HttpException` (AT
    error code) → "Couldn't reach Auckland Transport", anything else → "Something went
    wrong". `DepartureScreen` then recomposes.
+6. The Refresh button under the board calls `onRefresh`. If `canRefresh(state)` (anything
+   but `Loading`), `MainActivity` sets `Loading` and bumps `refreshCount`, the
+   `LaunchedEffect` key, so the load re-runs. The button is disabled while loading, so
+   repeated taps never start parallel loads.
 
 ## Known limitations / planned work
 
@@ -69,10 +73,10 @@ These are the checks CI runs on every PR to `main` (`.github/workflows/pr-checks
   change it to Mangere College (`2419-9c55e172`) and don't commit that change.
 - Live updates for buses are assumed to match by `trip_id` like trains (not yet confirmed
   with real bus data). If they don't match, the row shows no live status.
-- UI state lives in `remember { mutableStateOf(...) }`, so it's lost when the screen rotates.
+- UI state lives in `remember { mutableStateOf(...) }`, so it's lost when the screen rotates
+  (rotating reloads the board).
 - A failed live-updates call fails the whole board (only platform and route lookups are
   optional).
-- There is no refresh button yet; reopen the app to retry after an error.
 
 ## Tests
 
