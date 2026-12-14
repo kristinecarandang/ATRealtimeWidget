@@ -28,8 +28,8 @@ class MainActivity : ComponentActivity() {
             ATRealtimeWidgetTheme {
                 var state by remember { mutableStateOf<DepartureUiState>(DepartureUiState.Loading) }
                 LaunchedEffect(Unit) {
-                    val board = withContext(Dispatchers.IO) { loadDepartureBoard(DEFAULT_STOP_ID) }
-                    state = toUiState(board)
+                    val result = withContext(Dispatchers.IO) { loadDepartureBoard(DEFAULT_STOP_ID) }
+                    state = toUiState(result)
                 }
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     DepartureScreen(state = state, modifier = Modifier.padding(innerPadding))

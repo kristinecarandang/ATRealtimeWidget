@@ -1,6 +1,6 @@
 # Handoff: what's done and what's next
 
-Last updated: 2026-11-04 (after PR #14, lint tidy-up)
+Last updated: 2026-12-14 (after PR #16, error handling)
 
 ## Done
 
@@ -19,14 +19,14 @@ Last updated: 2026-11-04 (after PR #14, lint tidy-up)
 | #12 | Bus stops: bus rows show the route number after the time (e.g. `08:14   38   ONEHUNGA   on time`). Train rows are unchanged. |
 | #13 | Handoff notes (this file) and `CLAUDE.md` updated for platforms and bus stops |
 | #14 | Lint tidy-up: removed unused template colours and the repeated activity label, moved the Retrofit version into `libs.versions.toml` (no upgrades). Lint went from 16 warnings to 6. |
+| #16 | Error handling: failures now show "No internet connection", "Couldn't reach Auckland Transport" or "Something went wrong" instead of "No departures to show". |
 
 ## Next steps (suggested order)
 
-1. **Task 10: error handling.** Replace the temporary catch-all in
-   `DepartureRepository.kt` with specific errors (no internet, AT server error, etc.)
-   and add an error state to the screen.
-2. **Keep the screen when the phone rotates.** UI state currently lives in
+1. **Keep the screen when the phone rotates.** UI state currently lives in
    `remember { mutableStateOf(...) }` in `MainActivity.kt`, so a rotation reloads it.
+2. **Refresh / retry button.** After an error (or to update times), the only option is
+   to reopen the app.
 3. **Stop picker.** Let the user choose the stop instead of the hard-coded
    `DEFAULT_STOP_ID`.
 4. **Home screen widget (Glance).** The widget the project is named after.
@@ -46,6 +46,8 @@ Optional, any time:
   `DEFAULT_STOP_ID` to Mangere College (`2419-9c55e172`) and **don't commit it**.
 - Live updates for buses haven't been checked against real bus data yet. They're assumed
   to match by `trip_id` like trains do.
+- A failed live-updates call fails the whole board. Only platform and route lookups
+  are allowed to fail quietly (the row just has no label).
 - Keep `agp = "9.4.1"` in `gradle/libs.versions.toml`.
 - Never print or commit `AT_API_KEY`.
 - Before every push, run these one at a time; all must say BUILD SUCCESSFUL:
