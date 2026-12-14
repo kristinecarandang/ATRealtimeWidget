@@ -31,9 +31,9 @@ These are the checks CI runs on every PR to `main` (`.github/workflows/pr-checks
 | Layer | Files |
 |---|---|
 | UI (Compose) | `MainActivity.kt`, `DepartureScreen.kt`, `ui/theme/*` |
-| UI state | `DepartureUiState.kt`: sealed `Loading` / `NoDepartures` / `Loaded`, plus `toUiState()` |
-| Repository | `DepartureRepository.kt`: `loadDepartureBoard()` returns a `DepartureBoard` |
-| Domain logic (pure) | `ServiceQuery.kt` (4am service-day rollover), `DepartureFilter.kt` (next N pickups, skips departures that have already left), `LiveStatus.kt` (delay/cancelled text), `DepartureRow.kt` (row mapping, `departureText()`, `platformLabel()`, wraps times past 24:00 back to the normal clock), `PlatformLookup.kt` (`platformsByStop()`), `RouteLookup.kt` (`routeLabel()`, `routeLabelsByRoute()`) |
+| UI state | `DepartureUiState.kt`: sealed `Loading` / `NoDepartures` / `Loaded` / `Failed`, plus `toUiState()` |
+| Repository | `DepartureRepository.kt`: `loadDepartureBoard()` returns a `Result<DepartureBoard>` |
+| Domain logic (pure) | `ServiceQuery.kt` (4am service-day rollover), `DepartureFilter.kt` (next N pickups, skips departures that have already left), `LiveStatus.kt` (delay/cancelled text), `DepartureRow.kt` (row mapping, `departureText()`, `platformLabel()`, wraps times past 24:00 back to the normal clock), `PlatformLookup.kt` (`platformsByStop()`), `RouteLookup.kt` (`routeLabel()`, `routeLabelsByRoute()`), `LoadError.kt` (`loadErrorFor()`: failure → message) |
 | Network | `AtApiClient.kt` (singleton Retrofit, `https://api.at.govt.nz/`), `AtApiService.kt` (endpoints: stop, stoptrips, tripupdates, route; plus Gson data classes) |
 | Persistence | None |
 
@@ -55,8 +55,12 @@ These are the checks CI runs on every PR to `main` (`.github/workflows/pr-checks
 3. Each trip goes through `toDepartureRow(trip, live, platform, route)` to build the
    `DepartureBoard`. The screen shows `departureText(row)` on the left (time, route if
    any, destination, status) and `platformLabel()` in a fixed-width column on the right.
-4. Any other exception is logged and returns `null`.
-5. `toUiState(board)` produces `Loaded` or `NoDepartures`, and `DepartureScreen` recomposes.
+4. Any other failure is logged and returned as `Result.failure` (cancellation is rethrown,
+   not treated as an error).
+5. `toUiState(result)` produces `Loaded`, `NoDepartures`, or `Failed(loadErrorFor(e))`:
+   `IOException` (no internet, timeout) → "No internet connection", `HttpException` (AT
+   error code) → "Couldn't reach Auckland Transport", anything else → "Something went
+   wrong". `DepartureScreen` then recomposes.
 
 ## Known limitations / planned work
 
@@ -66,13 +70,14 @@ These are the checks CI runs on every PR to `main` (`.github/workflows/pr-checks
 - Live updates for buses are assumed to match by `trip_id` like trains (not yet confirmed
   with real bus data). If they don't match, the row shows no live status.
 - UI state lives in `remember { mutableStateOf(...) }`, so it's lost when the screen rotates.
-- Error handling is a temporary catch-all. "Task 10" will add specific error handling
-  and an error UI state.
+- A failed live-updates call fails the whole board (only platform and route lookups are
+  optional).
+- There is no refresh button yet; reopen the app to retry after an error.
 
 ## Tests
 
 - Unit tests in `app/src/test/` cover each pure function: `ServiceQueryTest`,
-  `DepartureFilterTest`, `LiveStatusTest`, `DepartureRowTest`, `DepartureUiStateTest`,
+  `DepartureFilterTest`, `LiveStatusTest`, `DepartureRowTest`, `DepartureUiStateTest`, `LoadErrorTest`,
   `AtApiServiceTest`, `PlatformLookupTest`, `RouteLookupTest`.
 - Tests use fixed sample JSON copied from real AT responses, never live network calls.
 - Instrumented tests (`app/src/androidTest/`) contain only the template.

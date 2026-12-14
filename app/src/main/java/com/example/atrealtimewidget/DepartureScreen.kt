@@ -15,9 +15,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.atrealtimewidget.ui.theme.ATRealtimeWidgetTheme
 
-// What the screen can be showing. Task 10 will add an error state here.
-
-
 @Composable
 fun DepartureScreen(state: DepartureUiState, modifier: Modifier = Modifier) {
     Column(modifier = modifier.padding(all = 16.dp)) {
@@ -25,6 +22,7 @@ fun DepartureScreen(state: DepartureUiState, modifier: Modifier = Modifier) {
             DepartureUiState.Loading -> Text(text = "Loading...")
             DepartureUiState.NoDepartures -> Text(text = "No departures to show")
             is DepartureUiState.Loaded -> DepartureList(state.board)
+            is DepartureUiState.Failed -> Text(text = state.error.message)
         }
     }
 }
@@ -88,5 +86,13 @@ fun DepartureScreenRoutePreview() {
                 )
             )
         )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+fun DepartureScreenErrorPreview() {
+    ATRealtimeWidgetTheme {
+        DepartureScreen(state = DepartureUiState.Failed(LoadError.NoInternet))
     }
 }
