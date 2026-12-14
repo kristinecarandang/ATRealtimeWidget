@@ -1,6 +1,6 @@
 # Handoff: what's done and what's next
 
-Last updated: 2026-12-14 (after PR #18, no-trips 404 fix)
+Last updated: 2026-12-14 (after PR #19, UI tests)
 
 ## Done
 
@@ -22,6 +22,7 @@ Last updated: 2026-12-14 (after PR #18, no-trips 404 fix)
 | #16 | Error handling: failures now show "No internet connection", "Couldn't reach Auckland Transport" or "Something went wrong" instead of "No departures to show". |
 | #17 | Refresh button: reloads the departures (shows "Loading..." meanwhile) and doubles as retry after an error. Greyed out while loading, so repeated taps don't start several loads. |
 | #18 | Fix: when AT has no trips for the stop (it replies 404 instead of an empty list), the screen shows "No departures to show" instead of "Couldn't reach Auckland Transport". |
+| #19 | UI tests: 10 Compose screen tests, a Maestro smoke test, and `scripts/check.sh` to run all checks in order (`./scripts/check.sh --device` includes the screen and smoke tests). |
 
 ## Next steps (suggested order)
 
@@ -41,6 +42,8 @@ Optional, any time:
   API key setup, and run the app afterwards to check it still loads departures.
 - **Version upgrades** (Gradle, Compose, Kotlin, Retrofit 3) are flagged by lint but are
   optional. Each one would need its own branch. Keep AGP at 9.4.1.
+- **Compose upgrade to 1.11+** would allow the v2 `createComposeRule`. Only the import in
+  `DepartureScreenTest.kt` changes.
 
 ## Things to remember
 
@@ -52,13 +55,15 @@ Optional, any time:
   are allowed to fail quietly (the row just has no label).
 - AT's stoptrips returns 404, not an empty list, when nothing runs (e.g. Onehunga late at
   night or during rail maintenance). Only that call treats 404 as "no trips".
-- `features/ui-tests` (screen tests + Maestro smoke test) is in progress. Its files are
-  in a git stash ("ui-tests: screen tests + smoke test (unfinished)"); restore them with
-  `git stash pop` on that branch.
+- Maestro is installed with its own installer in `~/.maestro` (Homebrew refused because the
+  Mac's Command Line Tools were out of date).
 - Keep `agp = "9.4.1"` in `gradle/libs.versions.toml`.
 - Never print or commit `AT_API_KEY`.
-- Before every push, run these one at a time; all must say BUILD SUCCESSFUL:
-  `./gradlew detekt`, `./gradlew testDebugUnitTest`, `./gradlew lintDebug`.
+- Before every push, with the emulator running, run:
+  `./scripts/check.sh --device`
+  It runs detekt, unit tests, lint, the screen tests, reinstall and the Maestro smoke test
+  in order, and must end with "All checks passed". (`./scripts/check.sh` without
+  `--device` runs only the three CI checks.)
 - Lint currently shows 0 errors and 6 warnings, all "a newer version is available"
   (Gradle, AGP, Compose, Kotlin, Retrofit, Retrofit Gson converter). Any other new
   warning is worth a look.
