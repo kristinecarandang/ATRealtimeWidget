@@ -56,4 +56,24 @@ class LoadErrorTest {
         assertEquals("Couldn't reach Auckland Transport", LoadError.AtUnavailable.message)
         assertEquals("Something went wrong", LoadError.Unknown.message)
     }
+
+    @Test
+    fun notFound_isNoTrips() {
+        assertEquals(true, isNoTripsResponse(httpError(404)))
+    }
+
+    @Test
+    fun serverError_isNotNoTrips() {
+        assertEquals(false, isNoTripsResponse(httpError(500)))
+    }
+
+    @Test
+    fun badApiKey_isNotNoTrips() {
+        assertEquals(false, isNoTripsResponse(httpError(401)))
+    }
+
+    @Test
+    fun networkFailure_isNotNoTrips() {
+        assertEquals(false, isNoTripsResponse(IOException("connection reset")))
+    }
 }
