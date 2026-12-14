@@ -45,6 +45,8 @@ These are the checks CI runs on every PR to `main` (`.github/workflows/pr-checks
    - `getStop` gets the stop name.
    - `getStopTrips` uses the date and start hour from `serviceQueryFor(now)`.
      `nextDepartures()` then keeps the next 3 pickups that haven't left yet.
+     AT replies 404 when the stop has no trips in the window; `isNoTripsResponse()`
+     turns that into an empty list (→ No departures).
    - `getTripUpdates` fetches live updates for those trip IDs, and `liveStatusByTrip()`
      turns them into a map by trip.
    - `platformsByStop()` calls `getStop` once per distinct departure `stop_id` to get

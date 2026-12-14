@@ -18,3 +18,10 @@ fun loadErrorFor(error: Throwable): LoadError = when (error) {
     is HttpException -> LoadError.AtUnavailable
     else -> LoadError.Unknown
 }
+
+private const val HTTP_NOT_FOUND = 404
+
+// AT answers "404 Not Found" for a stop's trips when nothing runs in the time window
+// (e.g. late at night), instead of an empty list. That means "no departures", not an error.
+fun isNoTripsResponse(error: Throwable): Boolean =
+    error is HttpException && error.code() == HTTP_NOT_FOUND

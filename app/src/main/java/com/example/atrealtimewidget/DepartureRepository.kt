@@ -1,6 +1,7 @@
 package com.example.atrealtimewidget
 
 import android.util.Log
+import retrofit2.HttpException
 import java.util.Calendar
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -30,14 +31,18 @@ private suspend fun fetchDepartureBoard(stopId: String): DepartureBoard {
 
     val now = Calendar.getInstance()
     val query = serviceQueryFor(now)
-    val trips = AtApiClient.service.getStopTrips(
-        stopId = stopId,
-        date = query.date,
-        startHour = query.startHour,
-        hourRange = HOUR_RANGE,
-        apiKey = BuildConfig.AT_API_KEY
-    )
-    val next = nextDepartures(trips.data, serviceSecondsOf(now), DEPARTURES_TO_SHOW)
+    val trips = try {
+        AtApiClient.service.getStopTrips(
+            stopId = stopId,
+            date = query.date,
+            startHour = query.startHour,
+            hourRange = HOUR_RANGE,
+            apiKey = BuildConfig.AT_API_KEY
+        ).data
+    } catch (e: HttpException) {
+        if (isNoTripsResponse(e)) emptyList() else throw e
+    }
+    val next = nextDepartures(trips, serviceSecondsOf(now), DEPARTURES_TO_SHOW)
 
     val live = if (next.isEmpty()) emptyMap() else liveStatusByTrip(
         AtApiClient.service.getTripUpdates(
