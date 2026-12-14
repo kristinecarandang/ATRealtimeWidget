@@ -1,6 +1,6 @@
 # Handoff: what's done and what's next
 
-Last updated: 2026-12-14 (after PR #17, refresh button)
+Last updated: 2026-12-14 (after PR #18, no-trips 404 fix)
 
 ## Done
 
@@ -21,6 +21,7 @@ Last updated: 2026-12-14 (after PR #17, refresh button)
 | #14 | Lint tidy-up: removed unused template colours and the repeated activity label, moved the Retrofit version into `libs.versions.toml` (no upgrades). Lint went from 16 warnings to 6. |
 | #16 | Error handling: failures now show "No internet connection", "Couldn't reach Auckland Transport" or "Something went wrong" instead of "No departures to show". |
 | #17 | Refresh button: reloads the departures (shows "Loading..." meanwhile) and doubles as retry after an error. Greyed out while loading, so repeated taps don't start several loads. |
+| #18 | Fix: when AT has no trips for the stop (it replies 404 instead of an empty list), the screen shows "No departures to show" instead of "Couldn't reach Auckland Transport". |
 
 ## Next steps (suggested order)
 
@@ -49,6 +50,11 @@ Optional, any time:
   to match by `trip_id` like trains do.
 - A failed live-updates call fails the whole board. Only platform and route lookups
   are allowed to fail quietly (the row just has no label).
+- AT's stoptrips returns 404, not an empty list, when nothing runs (e.g. Onehunga late at
+  night or during rail maintenance). Only that call treats 404 as "no trips".
+- `features/ui-tests` (screen tests + Maestro smoke test) is in progress. Its files are
+  in a git stash ("ui-tests: screen tests + smoke test (unfinished)"); restore them with
+  `git stash pop` on that branch.
 - Keep `agp = "9.4.1"` in `gradle/libs.versions.toml`.
 - Never print or commit `AT_API_KEY`.
 - Before every push, run these one at a time; all must say BUILD SUCCESSFUL:
