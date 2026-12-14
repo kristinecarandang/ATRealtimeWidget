@@ -1,0 +1,15 @@
+# Smoke test: opens the real app (real AT data) and checks it loads and refreshes.
+# Run with: maestro test .maestro/smoke.yaml
+appId: com.example.atrealtimewidget
+---
+- launchApp:
+    clearState: true
+# Wait for the board: either the station name or the "nothing running" message.
+- extendedWaitUntil:
+    visible: ".*Onehunga.*|No departures to show"
+    timeout: 20000
+- tapOn: "Refresh"
+# Tapping shows "Loading..." straight away, so this waits for the reload to finish.
+- extendedWaitUntil:
+    visible: ".*Onehunga.*|No departures to show"
+    timeout: 20000
