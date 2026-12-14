@@ -14,6 +14,18 @@ These are the checks CI runs on every PR to `main` (`.github/workflows/pr-checks
 ./gradlew detekt              # code quality (config/detekt/detekt.yml)
 ```
 
+`scripts/check.sh` runs checks in order and stops at the first failure:
+
+```sh
+./scripts/check.sh            # the three CI checks above
+./scripts/check.sh --device   # CI checks, then (emulator running or phone connected):
+                              #   ./gradlew connectedDebugAndroidTest  (screen tests)
+                              #   ./gradlew installDebug
+                              #   maestro test .maestro/smoke.yaml     (smoke test, live AT data)
+```
+
+The `--device` steps are not run in CI.
+
 ## Setup
 
 - `AT_API_KEY` must be set in `local.properties` (not committed). It is exposed as
@@ -86,7 +98,12 @@ These are the checks CI runs on every PR to `main` (`.github/workflows/pr-checks
   `DepartureFilterTest`, `LiveStatusTest`, `DepartureRowTest`, `DepartureUiStateTest`, `LoadErrorTest`,
   `AtApiServiceTest`, `PlatformLookupTest`, `RouteLookupTest`.
 - Tests use fixed sample JSON copied from real AT responses, never live network calls.
-- Instrumented tests (`app/src/androidTest/`) contain only the template.
+- Screen tests (`app/src/androidTest/.../DepartureScreenTest.kt`) draw `DepartureScreen` with
+  fixed states via `createComposeRule`. No network. (The v2 rule needs Compose 1.11+; the
+  current BOM gives 1.10.4.)
+- Smoke test (`.maestro/smoke.yaml`, Maestro) opens the real app against live AT data and passes
+  on the station name or "No departures to show".
+- Run all of them with `./scripts/check.sh --device`.
 - When adding logic, keep it in pure top-level functions with a matching unit test.
 
 ## Handoff notes
