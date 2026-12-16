@@ -1,6 +1,6 @@
 # Handoff: what's done and what's next
 
-Last updated: 2026-12-14 (after PR #19, UI tests)
+Last updated: 2026-12-16 (after PR #20, keep state on rotation)
 
 ## Done
 
@@ -23,19 +23,20 @@ Last updated: 2026-12-14 (after PR #19, UI tests)
 | #17 | Refresh button: reloads the departures (shows "Loading..." meanwhile) and doubles as retry after an error. Greyed out while loading, so repeated taps don't start several loads. |
 | #18 | Fix: when AT has no trips for the stop (it replies 404 instead of an empty list), the screen shows "No departures to show" instead of "Couldn't reach Auckland Transport". |
 | #19 | UI tests: 10 Compose screen tests, a Maestro smoke test, and `scripts/check.sh` to run all checks in order (`./scripts/check.sh --device` includes the screen and smoke tests). |
+| #20 | Rotation: the board stays on screen when the phone rotates (state moved into `DepartureViewModel`, with 4 unit tests and a rotation check in the Maestro smoke test). Default stop changed to Maungawhau (`136-2d5b76e2`), which has both train lines. |
 
 ## Next steps (suggested order)
 
-1. **Keep the screen when the phone rotates.** UI state currently lives in
-   `remember { mutableStateOf(...) }` in `MainActivity.kt`, so a rotation reloads it.
-   Moving it into a ViewModel would fix this; the refresh counter (`refreshCount`) would
-   move there too.
-2. **Stop picker.** Let the user choose the stop instead of the hard-coded
-   `DEFAULT_STOP_ID`.
-3. **Home screen widget (Glance).** The widget the project is named after.
+1. **Stop picker.** Let the user choose the stop instead of the hard-coded
+   `DEFAULT_STOP_ID` (now in `DepartureViewModel.kt`, which already takes `stopId` as a
+   constructor argument).
+2. **Home screen widget (Glance).** The widget the project is named after.
 
 Optional, any time:
 
+- **Show more departures.** The board shows only the next 3 (the limit is in
+  `DepartureFilter.kt`). At a busy station like Maungawhau those are mostly East–West
+  trains, so a higher limit would show more lines.
 - **`app/build.gradle.kts` tidy-up.** `buildFeatures { }` appears twice, and there's an
   `android { }` block inside the main `android { }` block (around the `AT_API_KEY`
   setup). Both work as they are and lint doesn't flag them. Take care not to break the
@@ -47,14 +48,17 @@ Optional, any time:
 
 ## Things to remember
 
-- The committed stop is Onehunga (`605-b9605c8e`). To test a bus stop, temporarily change
-  `DEFAULT_STOP_ID` to Mangere College (`2419-9c55e172`) and **don't commit it**.
+- The committed stop is Maungawhau (`136-2d5b76e2`). To test a bus stop, temporarily change
+  `DEFAULT_STOP_ID` (in `DepartureViewModel.kt`) to Mangere College (`2419-9c55e172`) and
+  **don't commit it**. The smoke test looks for "Maungawhau", so it fails while a different
+  stop is set. Onehunga is `605-b9605c8e`.
 - Live updates for buses haven't been checked against real bus data yet. They're assumed
   to match by `trip_id` like trains do.
 - A failed live-updates call fails the whole board. Only platform and route lookups
   are allowed to fail quietly (the row just has no label).
-- AT's stoptrips returns 404, not an empty list, when nothing runs (e.g. Onehunga late at
-  night or during rail maintenance). Only that call treats 404 as "no trips".
+- AT's stoptrips returns 404, not an empty list, when nothing runs (e.g. late at night or
+  during rail maintenance; seen at Onehunga, and the same can happen at Maungawhau). Only
+  that call treats 404 as "no trips".
 - Maestro is installed with its own installer in `~/.maestro` (Homebrew refused because the
   Mac's Command Line Tools were out of date).
 - Keep `agp = "9.4.1"` in `gradle/libs.versions.toml`.

@@ -34,15 +34,17 @@ The `--device` steps are not run in CI.
 ## Project map
 
 - **Modules:** a single `:app` module, package `com.example.atrealtimewidget`.
-- **Stack:** Compose + Material 3, Retrofit 2.11 + Gson, coroutines. minSdk 24, targetSdk 37.
+- **Stack:** Compose + Material 3, AndroidX ViewModel, Retrofit 2.11 + Gson, coroutines. minSdk 24, targetSdk 37.
 - **Entry points:** no custom `Application` class. `MainActivity` is the only Activity
   and the launcher. No app widget exists yet, despite the project name.
-- **Architecture:** a simplified layered design with no ViewModel. Most logic is in pure
-  top-level functions, which makes it easy to unit test.
+- **Architecture:** a simplified layered design with one thin ViewModel
+  (`DepartureViewModel`) that holds the screen state so it survives rotation. Most logic
+  is in pure top-level functions, which makes it easy to unit test.
 
 | Layer | Files |
 |---|---|
 | UI (Compose) | `MainActivity.kt`, `DepartureScreen.kt`, `ui/theme/*` |
+| ViewModel | `DepartureViewModel.kt`: holds `state` (`StateFlow<DepartureUiState>`), loads on creation, `refresh()`. Also holds `DEFAULT_STOP_ID`. The loader and dispatcher are constructor arguments so tests can pass fakes. |
 | UI state | `DepartureUiState.kt`: sealed `Loading` / `NoDepartures` / `Loaded` / `Failed`, plus `toUiState()` |
 | Repository | `DepartureRepository.kt`: `loadDepartureBoard()` returns a `Result<DepartureBoard>` |
 | Domain logic (pure) | `ServiceQuery.kt` (4am service-day rollover), `DepartureFilter.kt` (next N pickups, skips departures that have already left), `LiveStatus.kt` (delay/cancelled text), `DepartureRow.kt` (row mapping, `departureText()`, `platformLabel()`, wraps times past 24:00 back to the normal clock), `PlatformLookup.kt` (`platformsByStop()`), `RouteLookup.kt` (`routeLabel()`, `routeLabelsByRoute()`), `LoadError.kt` (`loadErrorFor()`: failure → message) |
@@ -51,8 +53,10 @@ The `--device` steps are not run in CI.
 
 ## Data flow
 
-1. `MainActivity` starts in `Loading`. A `LaunchedEffect` calls
-   `loadDepartureBoard(DEFAULT_STOP_ID)` on `Dispatchers.IO`.
+1. `MainActivity` gets `DepartureViewModel` via `by viewModels()` and shows its `state`
+   (`collectAsState()`). The ViewModel starts in `Loading` and, when created, calls
+   `loadDepartureBoard(DEFAULT_STOP_ID)` on `Dispatchers.IO` in `viewModelScope`.
+   Rotation keeps the same ViewModel, so the board isn't reloaded.
 2. `loadDepartureBoard` makes these calls in sequence:
    - `getStop` gets the stop name.
    - `getStopTrips` uses the date and start hour from `serviceQueryFor(now)`.
@@ -74,21 +78,19 @@ The `--device` steps are not run in CI.
 5. `toUiState(result)` produces `Loaded`, `NoDepartures`, or `Failed(loadErrorFor(e))`:
    `IOException` (no internet, timeout) → "No internet connection", `HttpException` (AT
    error code) → "Couldn't reach Auckland Transport", anything else → "Something went
-   wrong". `DepartureScreen` then recomposes.
-6. The Refresh button under the board calls `onRefresh`. If `canRefresh(state)` (anything
-   but `Loading`), `MainActivity` sets `Loading` and bumps `refreshCount`, the
-   `LaunchedEffect` key, so the load re-runs. The button is disabled while loading, so
-   repeated taps never start parallel loads.
+   wrong". The ViewModel updates `state` and `DepartureScreen` recomposes.
+6. The Refresh button under the board calls `viewModel.refresh()`. If `canRefresh(state)`
+   (anything but `Loading`), it sets `Loading` and loads again. The button is also disabled
+   while loading, so repeated taps never start parallel loads.
 
 ## Known limitations / planned work
 
-- The stop ID is hard-coded (`DEFAULT_STOP_ID` in `MainActivity.kt`). The committed
-  default is Onehunga train station (`605-b9605c8e`). To test a bus stop, temporarily
-  change it to Mangere College (`2419-9c55e172`) and don't commit that change.
+- The stop ID is hard-coded (`DEFAULT_STOP_ID` in `DepartureViewModel.kt`). The committed
+  default is Maungawhau train station (`136-2d5b76e2`), served by both train lines
+  (East–West and Onehunga–West). To test a bus stop, temporarily change it to Mangere
+  College (`2419-9c55e172`) and don't commit that change.
 - Live updates for buses are assumed to match by `trip_id` like trains (not yet confirmed
   with real bus data). If they don't match, the row shows no live status.
-- UI state lives in `remember { mutableStateOf(...) }`, so it's lost when the screen rotates
-  (rotating reloads the board).
 - A failed live-updates call fails the whole board (only platform and route lookups are
   optional).
 
@@ -97,12 +99,15 @@ The `--device` steps are not run in CI.
 - Unit tests in `app/src/test/` cover each pure function: `ServiceQueryTest`,
   `DepartureFilterTest`, `LiveStatusTest`, `DepartureRowTest`, `DepartureUiStateTest`, `LoadErrorTest`,
   `AtApiServiceTest`, `PlatformLookupTest`, `RouteLookupTest`.
+- `DepartureViewModelTest` uses a fake loader and `kotlinx-coroutines-test`
+  (`StandardTestDispatcher` set as Main) to check loading, errors and refresh.
 - Tests use fixed sample JSON copied from real AT responses, never live network calls.
 - Screen tests (`app/src/androidTest/.../DepartureScreenTest.kt`) draw `DepartureScreen` with
   fixed states via `createComposeRule`. No network. (The v2 rule needs Compose 1.11+; the
   current BOM gives 1.10.4.)
 - Smoke test (`.maestro/smoke.yaml`, Maestro) opens the real app against live AT data and passes
-  on the station name or "No departures to show".
+  on the station name ("Maungawhau") or "No departures to show". It also taps Refresh and
+  rotates to landscape and back, checking the board stays on screen.
 - Run all of them with `./scripts/check.sh --device`.
 - When adding logic, keep it in pure top-level functions with a matching unit test.
 
