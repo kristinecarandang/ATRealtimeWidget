@@ -13,3 +13,11 @@ appId: com.example.atrealtimewidget
 - extendedWaitUntil:
     visible: ".*Maungawhau.*|No departures to show"
     timeout: 20000
+# Rotate the phone: the board should stay on screen, not go back to "Loading...".
+- setOrientation: LANDSCAPE_LEFT
+- assertNotVisible: "Loading..."
+- assertVisible: ".*Maungawhau.*|No departures to show"
+# Turn it back upright and check again.
+- setOrientation: PORTRAIT
+- assertNotVisible: "Loading..."
+- assertVisible: ".*Maungawhau.*|No departures to show"
