@@ -11,7 +11,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 // The stop being tracked. Later this will come from the UI instead.
-const val DEFAULT_STOP_ID = "605-b9605c8e"
+const val DEFAULT_STOP_ID = "136-2d5b76e2" // Maungawhau Train Station
 
 // Holds what the screen shows. Android keeps it alive when the phone rotates,
 // so the board isn't lost or reloaded. The constructor arguments let tests swap in a fake loader.

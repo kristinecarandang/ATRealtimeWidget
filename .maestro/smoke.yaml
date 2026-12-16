@@ -6,10 +6,10 @@ appId: com.example.atrealtimewidget
     clearState: true
 # Wait for the board: either the station name or the "nothing running" message.
 - extendedWaitUntil:
-    visible: ".*Onehunga.*|No departures to show"
+    visible: ".*Maungawhau.*|No departures to show"
     timeout: 20000
 - tapOn: "Refresh"
 # Tapping shows "Loading..." straight away, so this waits for the reload to finish.
 - extendedWaitUntil:
-    visible: ".*Onehunga.*|No departures to show"
+    visible: ".*Maungawhau.*|No departures to show"
     timeout: 20000
