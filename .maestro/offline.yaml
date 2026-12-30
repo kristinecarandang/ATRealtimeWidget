@@ -9,12 +9,12 @@ onFlowComplete:
 - launchApp:
     clearState: true
 - extendedWaitUntil:
-    visible: ".*Maungawhau.*|No departures to show"
+    visible: "Updated .*|No departures to show"
     timeout: 20000
 # Skipped when nothing is running (e.g. late at night): there are no departures to keep.
 - runFlow:
     when:
-      visible: ".*Maungawhau.*"
+      visible: "Updated .*"
     commands:
       - setAirplaneMode: enabled
       # Pull down to refresh. The error can only appear if the pull really started a refresh.
@@ -25,7 +25,8 @@ onFlowComplete:
       - extendedWaitUntil:
           visible: "No internet connection"
           timeout: 30000
-      - assertVisible: ".*Maungawhau.*"
+      # Departures are still there, not just the stop name.
+      - assertVisible: "Pl\\. .+"
       - assertVisible: "Updated .*"
       # Back online. Reconnecting takes a few seconds, so tap Refresh until the error goes.
       - setAirplaneMode: disabled
@@ -40,4 +41,5 @@ onFlowComplete:
                 visible: "Refresh"
                 timeout: 30000
       - assertNotVisible: "No internet connection"
-      - assertVisible: ".*Maungawhau.*"
+      # Departures are still there, not just the stop name.
+      - assertVisible: "Pl\\. .+"

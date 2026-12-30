@@ -30,10 +30,11 @@ import kotlinx.coroutines.delay
 
 private const val UPDATED_TEXT_TICK_MILLIS = 10_000L
 
-// Pull down, or tap the icon beside the title, to refresh.
+// Pull down, or tap the icon beside the stop name, to refresh.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DepartureScreen(
+    stop: Stop,
     state: DepartureUiState,
     modifier: Modifier = Modifier,
     onRefresh: () -> Unit = {}
@@ -51,37 +52,34 @@ fun DepartureScreen(
                 .padding(all = 16.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Title(state = state, modifier = Modifier.weight(1f))
+                Text(
+                    text = stopLabel(stop),
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleLarge
+                )
                 RefreshButton(enabled = canRefresh(state), onRefresh = onRefresh)
             }
-            if (state is DepartureUiState.Loaded) {
-                UpdatedText(state.updatedAtMillis)
-                state.refreshError?.let { error ->
-                    Text(
-                        text = error.message,
-                        modifier = Modifier.padding(top = 8.dp),
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-                DepartureList(state.board)
+            when (state) {
+                DepartureUiState.Loading -> Text(text = "Loading...")
+                DepartureUiState.NoDepartures -> Text(text = "No departures to show")
+                is DepartureUiState.Failed -> Text(text = state.error.message)
+                is DepartureUiState.Loaded -> LoadedBoard(state)
             }
         }
     }
 }
 
-// The station name, or a message when there's no board to show.
 @Composable
-private fun Title(state: DepartureUiState, modifier: Modifier = Modifier) {
-    when (state) {
-        DepartureUiState.Loading -> Text(text = "Loading...", modifier = modifier)
-        DepartureUiState.NoDepartures -> Text(text = "No departures to show", modifier = modifier)
-        is DepartureUiState.Failed -> Text(text = state.error.message, modifier = modifier)
-        is DepartureUiState.Loaded -> Text(
-            text = state.board.stopName,
-            modifier = modifier,
-            style = MaterialTheme.typography.titleLarge
+private fun LoadedBoard(state: DepartureUiState.Loaded) {
+    UpdatedText(state.updatedAtMillis)
+    state.refreshError?.let { error ->
+        Text(
+            text = error.message,
+            modifier = Modifier.padding(top = 8.dp),
+            color = MaterialTheme.colorScheme.error
         )
     }
+    DepartureList(state.board)
 }
 
 @Composable
@@ -129,9 +127,9 @@ private fun DepartureList(board: DepartureBoard) {
 fun DepartureScreenPreview() {
     ATRealtimeWidgetTheme {
         DepartureScreen(
+            stop = DEFAULT_STOP,
             state = DepartureUiState.Loaded(
                 board = DepartureBoard(
-                    stopName = "Maungawhau Train Station",
                     rows = listOf(
                         DepartureRow(
                             "14:01", "Manukau via City Centre", "1 min late", "1", statusLevel = StatusLevel.Minor
@@ -150,6 +148,6 @@ fun DepartureScreenPreview() {
 @Composable
 fun DepartureScreenErrorPreview() {
     ATRealtimeWidgetTheme {
-        DepartureScreen(state = DepartureUiState.Failed(LoadError.NoInternet))
+        DepartureScreen(stop = DEFAULT_STOP, state = DepartureUiState.Failed(LoadError.NoInternet))
     }
 }

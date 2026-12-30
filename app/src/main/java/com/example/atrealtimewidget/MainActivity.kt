@@ -5,6 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
@@ -32,6 +33,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             ATRealtimeWidgetTheme {
                 val state by viewModel.state.collectAsState()
+                val stop by viewModel.stop.collectAsState()
                 Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
                     StopSearchBox(
                         text = searchViewModel.text,
@@ -43,7 +45,16 @@ class MainActivity : ComponentActivity() {
                             .consumeWindowInsets(innerPadding)
                             .imePadding()
                     ) {
-                        DepartureScreen(state = state, onRefresh = viewModel::refresh)
+                        Column {
+                            ConfirmStopButton(
+                                selectedStop = searchViewModel.selectedStop,
+                                onConfirm = { chosenStop ->
+                                    viewModel.showStop(chosenStop)
+                                    searchViewModel.onClear()
+                                }
+                            )
+                            DepartureScreen(stop = stop, state = state, onRefresh = viewModel::refresh)
+                        }
                     }
                 }
             }

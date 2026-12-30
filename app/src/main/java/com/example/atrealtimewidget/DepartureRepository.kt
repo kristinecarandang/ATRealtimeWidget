@@ -9,8 +9,8 @@ private const val TAG = "AtApi"
 private const val DEPARTURES_TO_SHOW = 3
 private const val HOUR_RANGE = 3
 
-// Everything the screen needs: the station name and the next few departures.
-data class DepartureBoard(val stopName: String, val rows: List<DepartureRow>)
+// The next few departures from a stop.
+data class DepartureBoard(val rows: List<DepartureRow>)
 
 // Loads the board. On failure, returns the exception so the screen can say what went wrong.
 suspend fun loadDepartureBoard(stopId: String): Result<DepartureBoard> {
@@ -24,7 +24,8 @@ suspend fun loadDepartureBoard(stopId: String): Result<DepartureBoard> {
 }
 
 private suspend fun fetchDepartureBoard(stopId: String): DepartureBoard {
-    val stop = AtApiClient.service.getStop(
+    // Fails if AT doesn't know this stop. Asking only for its trips would look like "no departures".
+    AtApiClient.service.getStop(
         stopId = stopId,
         apiKey = BuildConfig.AT_API_KEY
     )
@@ -66,7 +67,6 @@ private suspend fun fetchDepartureBoard(stopId: String): DepartureBoard {
     }
 
     val board = DepartureBoard(
-        stopName = stop.data.attributes.stopName,
         rows = next.map {
             toDepartureRow(it, live[it.tripId], platforms[it.stopId], routes[it.routeId])
         }
