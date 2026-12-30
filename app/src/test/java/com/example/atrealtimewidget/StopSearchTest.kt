@@ -110,4 +110,37 @@ class StopSearchTest {
         val many = (1..30).map { busStop("$it", "Beach Road") }
         assertEquals(20, searchStops(many, "beach").size)
     }
+
+    @Test
+    fun `finds a stop by its number`() {
+        assertEquals(listOf("2419"), numbersFor("2419"))
+    }
+
+    @Test
+    fun `an exact number comes first, then numbers starting with it`() {
+        val numbered = listOf(station("1361", "New Lynn Train Station", TRAIN), busStop("136", "Beach Road"))
+        assertEquals(listOf("136", "1361"), searchStops(numbered, "136").map { it.number })
+    }
+
+    @Test
+    fun `a platform's number finds its station`() {
+        assertEquals(listOf("136"), numbersFor("9291"))
+    }
+
+    @Test
+    fun `a number and a name together pick one of two stops sharing the name`() {
+        assertEquals(listOf("2419"), numbersFor("2419 mangere"))
+    }
+
+    @Test
+    fun `editing the chosen stop's label still finds it`() {
+        val label = stopLabel(stops.single { it.number == "2419" })
+        assertEquals("2419 · Mangere College", label)
+        assertEquals(listOf("2419"), numbersFor(label.dropLast(1)))
+    }
+
+    @Test
+    fun `just the dot gives no suggestions`() {
+        assertEquals(emptyList<String>(), numbersFor("·"))
+    }
 }
