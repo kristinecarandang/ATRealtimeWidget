@@ -47,7 +47,7 @@ fun toStops(response: StopsResponse): List<Stop> =
 // Downloads every stop. On failure, returns the exception so the screen can say what went wrong.
 suspend fun loadStops(): Result<List<Stop>> {
     val result = runCatching {
-        toStops(AtApiClient.service.getStops(apiKey = BuildConfig.AT_API_KEY))
+        toStops(withOneRetry { AtApiClient.service.getStops(apiKey = BuildConfig.AT_API_KEY) })
     }
     result.exceptionOrNull()?.let { error ->
         // If the screen closed mid-download, let Kotlin finish cancelling instead of showing an error.

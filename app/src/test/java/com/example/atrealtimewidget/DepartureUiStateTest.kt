@@ -11,13 +11,13 @@ class DepartureUiStateTest {
 
     @Test
     fun boardWithNoRows_meansNoDepartures() {
-        val board = DepartureBoard("Onehunga Train Station", emptyList())
+        val board = DepartureBoard(emptyList())
         assertEquals(DepartureUiState.NoDepartures, toUiState(Result.success(board), NOW))
     }
 
     @Test
     fun boardWithRows_isLoaded() {
-        val board = DepartureBoard("Onehunga Train Station", listOf(row))
+        val board = DepartureBoard(listOf(row))
         assertEquals(DepartureUiState.Loaded(board, NOW), toUiState(Result.success(board), NOW))
     }
 
@@ -40,7 +40,7 @@ class DepartureUiStateTest {
 
     @Test
     fun loaded_canRefresh() {
-        val board = DepartureBoard("Onehunga Train Station", listOf(row))
+        val board = DepartureBoard(listOf(row))
         assertEquals(true, canRefresh(DepartureUiState.Loaded(board, NOW)))
     }
 
@@ -54,7 +54,7 @@ class DepartureUiStateTest {
         assertEquals(true, canRefresh(DepartureUiState.Failed(LoadError.NoInternet)))
     }
 
-    private val loaded = DepartureUiState.Loaded(DepartureBoard("Onehunga Train Station", listOf(row)), NOW)
+    private val loaded = DepartureUiState.Loaded(DepartureBoard(listOf(row)), NOW)
 
     @Test
     fun alreadyRefreshing_cannotRefresh() {

@@ -24,10 +24,13 @@ class DepartureScreenTest {
     @get:Rule
     val composeRule = createComposeRule()
 
-    private fun show(state: DepartureUiState, onRefresh: () -> Unit = {}) {
+    private val onehunga = Stop("605-b9605c8e", "Onehunga Train Station", "605", true, 2, null)
+    private val college = Stop("2419-9c55e172", "Mangere College", "2419", false, 3, null)
+
+    private fun show(state: DepartureUiState, stop: Stop = onehunga, onRefresh: () -> Unit = {}) {
         composeRule.setContent {
             ATRealtimeWidgetTheme {
-                DepartureScreen(state = state, onRefresh = onRefresh)
+                DepartureScreen(stop = stop, state = state, onRefresh = onRefresh)
             }
         }
     }
@@ -36,12 +39,10 @@ class DepartureScreenTest {
         DepartureUiState.Loaded(board, updatedAtMillis = System.currentTimeMillis())
 
     private val trainBoard = DepartureBoard(
-        stopName = "Onehunga Train Station",
         rows = listOf(DepartureRow("14:37", "Henderson via Grafton", "2 min late", platform = "1"))
     )
 
     private val busBoard = DepartureBoard(
-        stopName = "Mangere College",
         rows = listOf(DepartureRow("08:14", "ONEHUNGA", "On time", route = "38"))
     )
 
@@ -54,7 +55,7 @@ class DepartureScreenTest {
     @Test
     fun trainDepartures_showStationRowAndPlatform() {
         show(loaded(trainBoard))
-        composeRule.onNodeWithText("Onehunga Train Station").assertIsDisplayed()
+        composeRule.onNodeWithText("605 · Onehunga Train Station").assertIsDisplayed()
         composeRule.onNodeWithText("Updated just now").assertIsDisplayed()
         composeRule.onNodeWithText("14:37").assertIsDisplayed()
         composeRule.onNodeWithText("Henderson via Grafton").assertIsDisplayed()
@@ -64,8 +65,8 @@ class DepartureScreenTest {
 
     @Test
     fun busDepartures_showRouteAndNoPlatform() {
-        show(loaded(busBoard))
-        composeRule.onNodeWithText("Mangere College").assertIsDisplayed()
+        show(loaded(busBoard), stop = college)
+        composeRule.onNodeWithText("2419 · Mangere College").assertIsDisplayed()
         composeRule.onNodeWithText("08:14").assertIsDisplayed()
         composeRule.onNodeWithText("38 · ONEHUNGA").assertIsDisplayed()
         composeRule.onNodeWithText("On time").assertIsDisplayed()
@@ -75,15 +76,17 @@ class DepartureScreenTest {
     @Test
     fun longDestination_doesNotPushOutStatusOrPlatform() {
         val row = DepartureRow("14:37", "Henderson via Grafton ".repeat(10), "2 min late", platform = "1")
-        show(loaded(DepartureBoard("Onehunga Train Station", listOf(row))))
+        show(loaded(DepartureBoard(listOf(row))))
         composeRule.onNodeWithText("2 min late").assertIsDisplayed()
         composeRule.onNodeWithText("Pl. 1").assertIsDisplayed()
     }
 
     @Test
-    fun noDepartures_showsMessage() {
+    fun noDepartures_showsMessageAndStop() {
         show(DepartureUiState.NoDepartures)
         composeRule.onNodeWithText("No departures to show").assertIsDisplayed()
+        // Still says which stop this is about.
+        composeRule.onNodeWithText("605 · Onehunga Train Station").assertIsDisplayed()
     }
 
     @Test

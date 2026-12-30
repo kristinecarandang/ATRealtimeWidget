@@ -4,14 +4,15 @@ appId: com.example.atrealtimewidget
 ---
 - launchApp:
     clearState: true
-# Wait for the board: either the station name or the "nothing running" message.
+# Wait for the departures: either their "Updated" line or the "nothing running" message.
 - extendedWaitUntil:
-    visible: ".*Maungawhau.*|No departures to show"
+    visible: "Updated .*|No departures to show"
     timeout: 20000
+- assertVisible: "136 · Maungawhau Train Station"
 # The new layout: the "Updated" line and a platform pill. Skipped when nothing is running.
 - runFlow:
     when:
-      visible: ".*Maungawhau.*"
+      visible: "Updated .*"
     commands:
       - assertVisible: "Updated just now"
       - assertVisible: "Pl\\. .+"
@@ -20,12 +21,12 @@ appId: com.example.atrealtimewidget
 - extendedWaitUntil:
     visible: "Refresh"
     timeout: 20000
-- assertVisible: ".*Maungawhau.*|No departures to show"
+- assertVisible: "Updated .*|No departures to show"
 # Rotate the phone: the board should stay on screen, not go back to "Loading...".
 - setOrientation: LANDSCAPE_LEFT
 - assertNotVisible: "Loading..."
-- assertVisible: ".*Maungawhau.*|No departures to show"
+- assertVisible: "Updated .*|No departures to show"
 # Turn it back upright and check again.
 - setOrientation: PORTRAIT
 - assertNotVisible: "Loading..."
-- assertVisible: ".*Maungawhau.*|No departures to show"
+- assertVisible: "Updated .*|No departures to show"
