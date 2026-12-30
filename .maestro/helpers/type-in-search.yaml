@@ -1,0 +1,18 @@
+# Types ${TEXT} in the empty search box. Used by search.yaml, not run on its own.
+appId: com.example.atrealtimewidget
+---
+- tapOn: "Search bus or train station.*"
+- inputText: ${TEXT}
+# The emulator's keyboard sometimes opens a stylus tutorial over the app, even halfway through
+# typing. If so, close it, empty the box and type again.
+- runFlow:
+    when:
+      visible: "Try out your stylus"
+    commands:
+      - tapOn: "Cancel"
+      # Not there if the tutorial opened before anything was typed.
+      - tapOn:
+          text: "Clear search"
+          optional: true
+      - tapOn: "Search bus or train station.*"
+      - inputText: ${TEXT}

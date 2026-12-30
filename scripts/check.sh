@@ -3,7 +3,7 @@
 #
 # Usage (from the project folder):
 #   ./scripts/check.sh            # CI checks: detekt, unit tests, lint
-#   ./scripts/check.sh --device   # also screen tests, reinstall and the Maestro smoke and offline tests
+#   ./scripts/check.sh --device   # also screen tests, reinstall and the Maestro tests
 #                                 # (needs the emulator running or a phone plugged in)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -30,6 +30,7 @@ if [[ "${1:-}" == "--device" ]]; then
   run ./gradlew installDebug
   run maestro test .maestro/smoke.yaml
   run maestro test .maestro/offline.yaml
+  run maestro test .maestro/search.yaml
 fi
 
 echo

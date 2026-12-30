@@ -1,0 +1,42 @@
+# Search test: finds stations by name and number, using AT's real stop list.
+# Run with: maestro test .maestro/search.yaml
+appId: com.example.atrealtimewidget
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: ".*Maungawhau.*|No departures to show"
+    timeout: 20000
+# Search by name. The first search also downloads the stop list.
+- runFlow:
+    file: helpers/type-in-search.yaml
+    env:
+      TEXT: "maungawhau"
+- extendedWaitUntil:
+    visible: "136 · Maungawhau Train Station"
+    timeout: 30000
+- assertVisible: "11713 · .*"
+# Tapping a suggestion puts its number and name in the box and closes the list.
+- tapOn: "136 · Maungawhau Train Station"
+- assertNotVisible: "11713 · .*"
+- assertVisible: "136 · Maungawhau Train Station"
+- tapOn: "Clear search"
+- assertVisible: "Search bus or train station.*"
+# No match.
+- runFlow:
+    file: helpers/type-in-search.yaml
+    env:
+      TEXT: "zzzz"
+- extendedWaitUntil:
+    visible: "No matches"
+    timeout: 10000
+- tapOn: "Clear search"
+- assertNotVisible: "No matches"
+# Search by stop number.
+- runFlow:
+    file: helpers/type-in-search.yaml
+    env:
+      TEXT: "2419"
+- extendedWaitUntil:
+    visible: "2419 · Mangere College"
+    timeout: 10000

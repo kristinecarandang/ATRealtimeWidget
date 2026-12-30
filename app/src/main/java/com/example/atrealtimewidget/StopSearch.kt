@@ -8,25 +8,33 @@ private const val PLACEHOLDER_NAME = "reserved for future project"
 private val SPACES = Regex("\\s+")
 
 // Finds the stops to suggest for what the user has typed so far, best matches first.
-// Every typed word must appear somewhere in the name, in any order.
+// Every typed word must be somewhere in the name, or be the start of the stop number, in any order.
 fun searchStops(
     stops: List<Stop>,
     text: String,
     limit: Int = MAX_SUGGESTIONS
 ): List<Stop> {
     val query = searchable(text)
-    if (query.isEmpty()) return emptyList()
-    val words = query.split(" ")
+    // The box shows "2419 · Mangere College" after a choice, so skip the dot when that text is edited.
+    val words = query.split(" ").filter { it.isNotEmpty() && it != LABEL_SEPARATOR.trim() }
+    if (words.isEmpty()) return emptyList()
+    // Signs at a station show the platform's own number, so that finds the station.
+    val stationWithPlatform = stops.find { it.isPlatform && it.number == query }?.parentStationId
+
+    fun isExactNumber(stop: Stop) = stop.number == query || stop.id == stationWithPlatform
 
     return stops
         .filter { stop ->
             val name = searchable(stop.name)
-            !stop.isPlatform && name != PLACEHOLDER_NAME && words.all { it in name }
+            !stop.isPlatform && name != PLACEHOLDER_NAME &&
+                (words.all { it in name || stop.number.startsWith(it) } || isExactNumber(stop))
         }
         .sortedWith(
             compareBy(
+                // false sorts before true, so an exact stop number comes first.
+                { !isExactNumber(it) },
                 { searchRank(it) },
-                // false sorts before true, so names starting with the typed text come first.
+                // Then names starting with the typed text.
                 { !searchable(it.name).startsWith(query) },
                 { searchable(it.name) },
                 // Stops can share a name, so the number keeps their order steady.

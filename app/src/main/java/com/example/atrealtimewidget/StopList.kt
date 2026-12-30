@@ -9,6 +9,9 @@ private const val TAG = "AtApi"
 private const val LOCATION_TYPE_STATION = 1
 private const val VEHICLE_TYPE_TRAIN = 2
 
+// Goes between the stop number and name.
+const val LABEL_SEPARATOR = " · "
+
 // One place from AT's stop list: a station, a platform inside a station, or a stand-alone stop.
 data class Stop(
     val id: String,
@@ -24,6 +27,9 @@ data class Stop(
     val isTrainStation: Boolean get() = isStation && vehicleType == VEHICLE_TYPE_TRAIN
     val isPlatform: Boolean get() = parentStationId != null
 }
+
+// "2419 · Mangere College". The number comes first because stops can share a name.
+fun stopLabel(stop: Stop): String = "${stop.number}$LABEL_SEPARATOR${stop.name}"
 
 fun toStops(response: StopsResponse): List<Stop> =
     response.data.map { stop ->
