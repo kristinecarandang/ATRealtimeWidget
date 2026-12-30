@@ -6,6 +6,12 @@ import retrofit2.http.Query
 import com.google.gson.annotations.SerializedName
 
 interface AtApiService {
+    // Every stop, station and platform in one reply (about 7,000).
+    @GET("gtfs/v3/stops")
+    suspend fun getStops(
+        @Header("Ocp-Apim-Subscription-Key") apiKey: String
+    ): StopsResponse
+
     @GET("gtfs/v3/stops/{stopId}")
     suspend fun getStop(
         @Path("stopId") stopId: String,
@@ -41,11 +47,19 @@ data class StopAttributes(
     @SerializedName("stop_lat") val stopLat: Double,
     @SerializedName("stop_lon") val stopLon: Double,
     @SerializedName("stop_name") val stopName: String,
-    @SerializedName("vehicle_type") val vehicleType: Double,
+    // AT leaves this out for some stops.
+    @SerializedName("vehicle_type") val vehicleType: Double? = null,
     @SerializedName("wheelchair_boarding") val wheelchairBoarding: Double,
     // AT leaves this out when the stop has no platform number.
-    @SerializedName("platform_code") val platformCode: String? = null
+    @SerializedName("platform_code") val platformCode: String? = null,
+    // The station a platform belongs to. Missing for stations and stand-alone stops.
+    @SerializedName("parent_station") val parentStation: String? = null
 )
+
+data class StopsResponse(
+    val data: List<StopData>
+)
+
 data class StopResponse(
     val data: StopData
 )
