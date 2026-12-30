@@ -13,6 +13,8 @@ import org.junit.Before
 import org.junit.Test
 import java.net.UnknownHostException
 
+private const val NOW = 1_000_000L
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class DepartureViewModelTest {
     private val dispatcher = StandardTestDispatcher()
@@ -27,7 +29,8 @@ class DepartureViewModelTest {
         DepartureViewModel(
             stopId = "test-stop",
             loadBoard = { loadCount++; result },
-            ioDispatcher = dispatcher
+            ioDispatcher = dispatcher,
+            nowMillis = { NOW }
         )
 
     @Before
@@ -45,7 +48,7 @@ class DepartureViewModelTest {
         val viewModel = viewModelReturning(Result.success(board))
         assertEquals(DepartureUiState.Loading, viewModel.state.value)
         advanceUntilIdle()
-        assertEquals(DepartureUiState.Loaded(board), viewModel.state.value)
+        assertEquals(DepartureUiState.Loaded(board, NOW), viewModel.state.value)
     }
 
     @Test
@@ -65,13 +68,38 @@ class DepartureViewModelTest {
     }
 
     @Test
-    fun refreshAfterLoad_showsLoadingThenReloads() = runTest(dispatcher) {
+    fun refreshAfterLoad_keepsBoardWhileReloading() = runTest(dispatcher) {
         val viewModel = viewModelReturning(Result.success(board))
         advanceUntilIdle()
         viewModel.refresh()
-        assertEquals(DepartureUiState.Loading, viewModel.state.value)
+        assertEquals(DepartureUiState.Loaded(board, NOW, isRefreshing = true), viewModel.state.value)
         advanceUntilIdle()
-        assertEquals(DepartureUiState.Loaded(board), viewModel.state.value)
+        assertEquals(DepartureUiState.Loaded(board, NOW), viewModel.state.value)
         assertEquals(2, loadCount)
+    }
+
+    @Test
+    fun failedRefresh_keepsBoardAndShowsError_untilNextSuccess() = runTest(dispatcher) {
+        var result = Result.success(board)
+        val viewModel = DepartureViewModel(
+            stopId = "test-stop",
+            loadBoard = { result },
+            ioDispatcher = dispatcher,
+            nowMillis = { NOW }
+        )
+        advanceUntilIdle()
+
+        result = Result.failure(UnknownHostException("api.at.govt.nz"))
+        viewModel.refresh()
+        advanceUntilIdle()
+        assertEquals(
+            DepartureUiState.Loaded(board, NOW, refreshError = LoadError.NoInternet),
+            viewModel.state.value
+        )
+
+        result = Result.success(board)
+        viewModel.refresh()
+        advanceUntilIdle()
+        assertEquals(DepartureUiState.Loaded(board, NOW), viewModel.state.value)
     }
 }

@@ -102,6 +102,6 @@ class RouteLookupTest {
 
         val row = toDepartureRow(trip, null, null, labels[trip.routeId])
 
-        assertEquals(DepartureRow("08:14", "ONEHUNGA", "scheduled (no live data)"), row)
+        assertEquals(DepartureRow("08:14", "ONEHUNGA", "Scheduled (no live data)"), row)
     }
 }

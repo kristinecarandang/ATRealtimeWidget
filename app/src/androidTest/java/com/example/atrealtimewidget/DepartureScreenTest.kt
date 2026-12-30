@@ -4,8 +4,12 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.atrealtimewidget.ui.theme.ATRealtimeWidgetTheme
 import org.junit.Assert.assertEquals
@@ -28,6 +32,9 @@ class DepartureScreenTest {
         }
     }
 
+    private fun loaded(board: DepartureBoard) =
+        DepartureUiState.Loaded(board, updatedAtMillis = System.currentTimeMillis())
+
     private val trainBoard = DepartureBoard(
         stopName = "Onehunga Train Station",
         rows = listOf(DepartureRow("14:37", "Henderson via Grafton", "2 min late", platform = "1"))
@@ -35,7 +42,7 @@ class DepartureScreenTest {
 
     private val busBoard = DepartureBoard(
         stopName = "Mangere College",
-        rows = listOf(DepartureRow("08:14", "ONEHUNGA", "on time", route = "38"))
+        rows = listOf(DepartureRow("08:14", "ONEHUNGA", "On time", route = "38"))
     )
 
     @Test
@@ -46,18 +53,31 @@ class DepartureScreenTest {
 
     @Test
     fun trainDepartures_showStationRowAndPlatform() {
-        show(DepartureUiState.Loaded(trainBoard))
+        show(loaded(trainBoard))
         composeRule.onNodeWithText("Onehunga Train Station").assertIsDisplayed()
-        composeRule.onNodeWithText("14:37   Henderson via Grafton   2 min late").assertIsDisplayed()
+        composeRule.onNodeWithText("Updated just now").assertIsDisplayed()
+        composeRule.onNodeWithText("14:37").assertIsDisplayed()
+        composeRule.onNodeWithText("Henderson via Grafton").assertIsDisplayed()
+        composeRule.onNodeWithText("2 min late").assertIsDisplayed()
         composeRule.onNodeWithText("Pl. 1").assertIsDisplayed()
     }
 
     @Test
     fun busDepartures_showRouteAndNoPlatform() {
-        show(DepartureUiState.Loaded(busBoard))
+        show(loaded(busBoard))
         composeRule.onNodeWithText("Mangere College").assertIsDisplayed()
-        composeRule.onNodeWithText("08:14   38   ONEHUNGA   on time").assertIsDisplayed()
+        composeRule.onNodeWithText("08:14").assertIsDisplayed()
+        composeRule.onNodeWithText("38 · ONEHUNGA").assertIsDisplayed()
+        composeRule.onNodeWithText("On time").assertIsDisplayed()
         composeRule.onNodeWithText("Pl.", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun longDestination_doesNotPushOutStatusOrPlatform() {
+        val row = DepartureRow("14:37", "Henderson via Grafton ".repeat(10), "2 min late", platform = "1")
+        show(loaded(DepartureBoard("Onehunga Train Station", listOf(row))))
+        composeRule.onNodeWithText("2 min late").assertIsDisplayed()
+        composeRule.onNodeWithText("Pl. 1").assertIsDisplayed()
     }
 
     @Test
@@ -87,22 +107,45 @@ class DepartureScreenTest {
     @Test
     fun tappingRefresh_callsOnRefresh() {
         var taps = 0
-        show(DepartureUiState.Loaded(trainBoard), onRefresh = { taps++ })
-        composeRule.onNodeWithText("Refresh").assertIsEnabled().performClick()
+        show(loaded(trainBoard), onRefresh = { taps++ })
+        composeRule.onNodeWithContentDescription("Refresh").assertIsEnabled().performClick()
         composeRule.runOnIdle { assertEquals(1, taps) }
+    }
+
+    @Test
+    fun pullingDown_callsOnRefresh() {
+        var pulls = 0
+        show(loaded(trainBoard), onRefresh = { pulls++ })
+        composeRule.onRoot().performTouchInput { swipeDown() }
+        composeRule.runOnIdle { assertEquals(1, pulls) }
+    }
+
+    @Test
+    fun refreshing_keepsBoardOnScreen() {
+        show(loaded(trainBoard).copy(isRefreshing = true))
+        composeRule.onNodeWithText("Henderson via Grafton").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Refreshing").assertIsNotEnabled()
+    }
+
+    @Test
+    fun failedRefresh_showsErrorAndKeepsBoard() {
+        show(loaded(trainBoard).copy(refreshError = LoadError.NoInternet))
+        composeRule.onNodeWithText("No internet connection").assertIsDisplayed()
+        composeRule.onNodeWithText("Henderson via Grafton").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Refresh").assertIsEnabled()
     }
 
     @Test
     fun refresh_isDisabledWhileLoading() {
         var taps = 0
         show(DepartureUiState.Loading, onRefresh = { taps++ })
-        composeRule.onNodeWithText("Refresh").assertIsNotEnabled().performClick()
+        composeRule.onNodeWithContentDescription("Refreshing").assertIsNotEnabled().performClick()
         composeRule.runOnIdle { assertEquals(0, taps) }
     }
 
     @Test
     fun refresh_isEnabledAfterErrorToRetry() {
         show(DepartureUiState.Failed(LoadError.NoInternet))
-        composeRule.onNodeWithText("Refresh").assertIsEnabled()
+        composeRule.onNodeWithContentDescription("Refresh").assertIsEnabled()
     }
 }

@@ -3,63 +3,124 @@ package com.example.atrealtimewidget
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.atrealtimewidget.ui.theme.ATRealtimeWidgetTheme
+import kotlinx.coroutines.delay
 
+private const val UPDATED_TEXT_TICK_MILLIS = 10_000L
+
+// Pull down, or tap the icon beside the title, to refresh.
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DepartureScreen(
     state: DepartureUiState,
     modifier: Modifier = Modifier,
     onRefresh: () -> Unit = {}
 ) {
-    Column(modifier = modifier.padding(all = 16.dp)) {
-        when (state) {
-            DepartureUiState.Loading -> Text(text = "Loading...")
-            DepartureUiState.NoDepartures -> Text(text = "No departures to show")
-            is DepartureUiState.Loaded -> DepartureList(state.board)
-            is DepartureUiState.Failed -> Text(text = state.error.message)
-        }
-        Button(
-            onClick = onRefresh,
-            enabled = canRefresh(state),
-            modifier = Modifier.padding(top = 16.dp)
+    PullToRefreshBox(
+        isRefreshing = !canRefresh(state),
+        onRefresh = onRefresh,
+        modifier = modifier.fillMaxSize()
+    ) {
+        // Must be scrollable, even when everything fits, for the pull gesture to work.
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(all = 16.dp)
         ) {
-            Text(text = "Refresh")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Title(state = state, modifier = Modifier.weight(1f))
+                RefreshButton(enabled = canRefresh(state), onRefresh = onRefresh)
+            }
+            if (state is DepartureUiState.Loaded) {
+                UpdatedText(state.updatedAtMillis)
+                state.refreshError?.let { error ->
+                    Text(
+                        text = error.message,
+                        modifier = Modifier.padding(top = 8.dp),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+                DepartureList(state.board)
+            }
         }
     }
 }
 
+// The station name, or a message when there's no board to show.
+@Composable
+private fun Title(state: DepartureUiState, modifier: Modifier = Modifier) {
+    when (state) {
+        DepartureUiState.Loading -> Text(text = "Loading...", modifier = modifier)
+        DepartureUiState.NoDepartures -> Text(text = "No departures to show", modifier = modifier)
+        is DepartureUiState.Failed -> Text(text = state.error.message, modifier = modifier)
+        is DepartureUiState.Loaded -> Text(
+            text = state.board.stopName,
+            modifier = modifier,
+            style = MaterialTheme.typography.titleLarge
+        )
+    }
+}
+
+@Composable
+private fun RefreshButton(enabled: Boolean, onRefresh: () -> Unit) {
+    IconButton(onClick = onRefresh, enabled = enabled) {
+        Icon(
+            painter = painterResource(R.drawable.ic_refresh),
+            // Read aloud by screen readers, and used by the tests to find the button.
+            contentDescription = if (enabled) "Refresh" else "Refreshing"
+        )
+    }
+}
+
+// "Updated just now", then counts up while the screen stays open.
+@Composable
+private fun UpdatedText(updatedAtMillis: Long) {
+    var now by remember(updatedAtMillis) { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(updatedAtMillis) {
+        while (true) {
+            delay(UPDATED_TEXT_TICK_MILLIS)
+            now = System.currentTimeMillis()
+        }
+    }
+    Text(
+        text = updatedText(updatedAtMillis, now),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodySmall
+    )
+}
+
 @Composable
 private fun DepartureList(board: DepartureBoard) {
-    Text(text = board.stopName, style = MaterialTheme.typography.titleLarge)
     Column(
-        modifier = Modifier.padding(top = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(space = 8.dp)
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(space = 12.dp)
     ) {
-        board.rows.forEach { row ->
-            Row(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = departureText(row),
-                    modifier = Modifier.weight(1f)
-                )
-                // Fixed width, even when empty, so the platforms line up.
-                Text(
-                    text = platformLabel(row.platform),
-                    modifier = Modifier.width(56.dp),
-                    textAlign = TextAlign.End
-                )
-            }
-        }
+        board.rows.forEach { row -> DepartureCard(row) }
     }
 }
 
@@ -69,33 +130,17 @@ fun DepartureScreenPreview() {
     ATRealtimeWidgetTheme {
         DepartureScreen(
             state = DepartureUiState.Loaded(
-                DepartureBoard(
-                    stopName = "Onehunga Train Station",
+                board = DepartureBoard(
+                    stopName = "Maungawhau Train Station",
                     rows = listOf(
-                        DepartureRow("14:37", "Henderson via Grafton", "2 min late", "1"),
-                        DepartureRow("14:52", "Henderson via Grafton", "on time", "1"),
-                        DepartureRow("15:07", "Henderson via Grafton", "scheduled (no live data)")
+                        DepartureRow(
+                            "14:01", "Manukau via City Centre", "1 min late", "1", statusLevel = StatusLevel.Minor
+                        ),
+                        DepartureRow("14:07", "Swanson", "On time", "2", statusLevel = StatusLevel.OnTime),
+                        DepartureRow("14:15", "Henderson", "Scheduled (no live data)", "4")
                     )
-                )
-            )
-        )
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-fun DepartureScreenRoutePreview() {
-    ATRealtimeWidgetTheme {
-        DepartureScreen(
-            state = DepartureUiState.Loaded(
-                DepartureBoard(
-                    stopName = "Mangere College",
-                    rows = listOf(
-                        DepartureRow("08:14", "ONEHUNGA", "on time", route = "38"),
-                        DepartureRow("08:29", "ONEHUNGA", "2 min late", route = "38"),
-                        DepartureRow("08:44", "ONEHUNGA", "scheduled (no live data)", route = "38")
-                    )
-                )
+                ),
+                updatedAtMillis = System.currentTimeMillis()
             )
         )
     }

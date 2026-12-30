@@ -1,0 +1,43 @@
+# Offline test: loses the internet, checks the departures stay on screen, then recovers.
+# Run with: maestro test .maestro/offline.yaml
+appId: com.example.atrealtimewidget
+# Runs even if the test fails, so the emulator is never left offline.
+onFlowComplete:
+  - setAirplaneMode: disabled
+---
+- setAirplaneMode: disabled
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: ".*Maungawhau.*|No departures to show"
+    timeout: 20000
+# Skipped when nothing is running (e.g. late at night): there are no departures to keep.
+- runFlow:
+    when:
+      visible: ".*Maungawhau.*"
+    commands:
+      - setAirplaneMode: enabled
+      # Pull down to refresh. The error can only appear if the pull really started a refresh.
+      - swipe:
+          start: 50%, 35%
+          end: 50%, 85%
+          duration: 600
+      - extendedWaitUntil:
+          visible: "No internet connection"
+          timeout: 30000
+      - assertVisible: ".*Maungawhau.*"
+      - assertVisible: "Updated .*"
+      # Back online. Reconnecting takes a few seconds, so tap Refresh until the error goes.
+      - setAirplaneMode: disabled
+      - repeat:
+          times: 10
+          while:
+            visible: "No internet connection"
+          commands:
+            - tapOn: "Refresh"
+            # The button is called "Refreshing" while it works.
+            - extendedWaitUntil:
+                visible: "Refresh"
+                timeout: 30000
+      - assertNotVisible: "No internet connection"
+      - assertVisible: ".*Maungawhau.*"
