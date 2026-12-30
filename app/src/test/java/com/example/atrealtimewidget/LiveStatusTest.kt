@@ -6,17 +6,17 @@ import org.junit.Test
 class LiveStatusTest {
     @Test
     fun noLiveData_saysScheduled() {
-        assertEquals("scheduled (no live data)", describe(null))
+        assertEquals("Scheduled (no live data)", describe(null))
     }
 
     @Test
     fun cancelled_saysCancelled() {
-        assertEquals("CANCELLED", describe(LiveStatus(cancelled = true, delaySeconds = null)))
+        assertEquals("Cancelled", describe(LiveStatus(cancelled = true, delaySeconds = null)))
     }
 
     @Test
     fun underOneMinuteLate_saysOnTime() {
-        assertEquals("on time", describe(LiveStatus(cancelled = false, delaySeconds = 59)))
+        assertEquals("On time", describe(LiveStatus(cancelled = false, delaySeconds = 59)))
     }
 
     @Test
@@ -32,5 +32,42 @@ class LiveStatusTest {
     @Test
     fun exactlyOneMinuteEarly_saysOneMinEarly() {
         assertEquals("1 min early", describe(LiveStatus(cancelled = false, delaySeconds = -60)))
+    }
+
+    private fun levelFor(delaySeconds: Int?, cancelled: Boolean = false) =
+        statusLevel(LiveStatus(cancelled = cancelled, delaySeconds = delaySeconds))
+
+    @Test
+    fun level_noLiveData() {
+        assertEquals(StatusLevel.NoLiveData, statusLevel(null))
+        assertEquals(StatusLevel.NoLiveData, levelFor(delaySeconds = null))
+    }
+
+    @Test
+    fun level_underOneMinuteEitherWay_isOnTime() {
+        assertEquals(StatusLevel.OnTime, levelFor(delaySeconds = 59))
+        assertEquals(StatusLevel.OnTime, levelFor(delaySeconds = -59))
+    }
+
+    @Test
+    fun level_oneToFourMinutesLate_isMinor() {
+        assertEquals(StatusLevel.Minor, levelFor(delaySeconds = 60))
+        assertEquals(StatusLevel.Minor, levelFor(delaySeconds = 299))
+    }
+
+    @Test
+    fun level_fiveMinutesLate_isMajor() {
+        assertEquals(StatusLevel.Major, levelFor(delaySeconds = 300))
+    }
+
+    @Test
+    fun level_early_isMinor() {
+        assertEquals(StatusLevel.Minor, levelFor(delaySeconds = -60))
+    }
+
+    @Test
+    fun level_cancelled_isMajorEvenWithNoDelay() {
+        assertEquals(StatusLevel.Major, levelFor(delaySeconds = null, cancelled = true))
+        assertEquals(StatusLevel.Major, levelFor(delaySeconds = 0, cancelled = true))
     }
 }

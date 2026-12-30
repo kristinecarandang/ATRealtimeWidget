@@ -60,13 +60,16 @@ class DepartureRowTest {
     @Test
     fun toDepartureRow_withLiveDelay_describesIt() {
         val row = toDepartureRow(trip(), LiveStatus(cancelled = false, delaySeconds = 120))
-        assertEquals(DepartureRow("14:37", "Henderson via Grafton", "2 min late"), row)
+        assertEquals(
+            DepartureRow("14:37", "Henderson via Grafton", "2 min late", statusLevel = StatusLevel.Minor),
+            row
+        )
     }
 
     @Test
     fun toDepartureRow_noLiveData_saysScheduled() {
         val row = toDepartureRow(trip(), null)
-        assertEquals("scheduled (no live data)", row.status)
+        assertEquals("Scheduled (no live data)", row.status)
     }
 
     @Test
@@ -101,6 +104,18 @@ class DepartureRowTest {
     fun toDepartureRow_noRoute_isNull() {
         val row = toDepartureRow(trip(), null, "1")
         assertNull(row.route)
+    }
+
+    @Test
+    fun destinationText_withRoute_putsRouteFirst() {
+        val row = DepartureRow("08:14", "ONEHUNGA", "On time", route = "38")
+        assertEquals("38 · ONEHUNGA", destinationText(row))
+    }
+
+    @Test
+    fun destinationText_noRoute_isJustTheDestination() {
+        val row = DepartureRow("14:37", "Henderson via Grafton", "On time", "1")
+        assertEquals("Henderson via Grafton", destinationText(row))
     }
 
     @Test
