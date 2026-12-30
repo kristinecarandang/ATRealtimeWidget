@@ -1,6 +1,6 @@
 # Handoff: what's done and what's next
 
-Last updated: 2026-12-30 (after PR #25, departure layout)
+Last updated: 2026-12-30 (after PR #27, search bar)
 
 ## Done
 
@@ -28,6 +28,8 @@ Last updated: 2026-12-30 (after PR #25, departure layout)
 | #23 | Docs updated for the stop list. |
 | #24 | Stop search (1b): `searchStops()` finds stops by partial name, train stations first, platforms and placeholders hidden, 20 at most. Nothing on screen uses it yet. |
 | #25 | New departure layout: a card per departure with the status in colour and the platform in a pill. The big Refresh button is replaced by pull-to-refresh and a small icon. Departures stay on screen while refreshing and if a refresh fails. Added a Maestro offline test. |
+| #26 | Docs updated for the search and the new layout. |
+| #27 | Search bar (1c): fixed at the top, with suggestions as you type, by name or stop number, shown as `2419 · Mangere College`. Tapping one remembers the stop, but the departures don't change yet. Added a Maestro search test. |
 
 ## Next steps (suggested order)
 
@@ -37,14 +39,14 @@ One branch each. Give the plan for a step before starting it.
 
 - ~~1a. `features/stop-list`: get all stops from AT.~~ Done in #22.
 - ~~1b. `features/stop-search`: filter the list as the user types.~~ Done in #24.
-- 1c. `features/stop-search-screen`: search bar fixed at the top with a clear (✕) button and
-  suggestions to tap, by name or stop number, plus loading, error and "No matches" states. Compose screen tests.
+- ~~1c. `features/stop-search-screen`: search bar with suggestions.~~ Done in #27.
 
 **Feature 2: confirm and save the station**
 
 - 2a. `features/confirm-stop`: confirm button that loads the chosen stop, disabled until one
   is selected. It replaces the hard-coded `DEFAULT_STOP_ID` (`DepartureViewModel` already
-  takes `stopId` as a constructor argument). Screen tests.
+  takes `stopId` as a constructor argument). The chosen stop is `StopSearchViewModel.selectedStop`.
+  Suggested: show the stop number in the departures heading too. Screen tests.
 - 2b. `features/save-stop`: remember the choice after the app closes, with a "Change station"
   option. Check whether AT stop IDs change between timetable versions; if they do, a saved
   stop must still work after an update. Unit tests, and update the Maestro smoke test.
@@ -92,6 +94,11 @@ Optional, any time:
 - "Mt Eden" and "Mount Eden" give different search results, because AT uses both spellings.
 - Maestro is installed with its own installer in `~/.maestro` (Homebrew refused because the
   Mac's Command Line Tools were out of date).
+- If the emulator won't rotate after `check.sh --device`, auto-rotate is off (probably left
+  that way by the smoke test). Turn it on again in the emulator's quick settings.
+- If a "Try out your stylus" window covers the app on the emulator, run
+  `adb shell settings put secure stylus_handwriting_enabled 0`. The search test tries to close
+  that window itself, but this hasn't been seen working yet.
 - Keep `agp = "9.4.1"` in `gradle/libs.versions.toml`.
 - Never print or commit `AT_API_KEY`.
 - Before every push, with the emulator running, run:

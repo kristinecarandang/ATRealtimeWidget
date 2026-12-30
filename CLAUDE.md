@@ -23,6 +23,7 @@ These are the checks CI runs on every PR to `main` (`.github/workflows/pr-checks
                               #   ./gradlew installDebug
                               #   maestro test .maestro/smoke.yaml     (smoke test, live AT data)
                               #   maestro test .maestro/offline.yaml   (loses and regains internet)
+                              #   maestro test .maestro/search.yaml    (search bar, live AT stop list)
 ```
 
 The `--device` steps are not run in CI.
@@ -44,11 +45,11 @@ The `--device` steps are not run in CI.
 
 | Layer | Files |
 |---|---|
-| UI (Compose) | `MainActivity.kt`, `DepartureScreen.kt` (station header, refresh, list), `DepartureCard.kt` (one departure), `ui/theme/*` |
-| ViewModel | `DepartureViewModel.kt`: holds `state` (`StateFlow<DepartureUiState>`), loads on creation, `refresh()`. Also holds `DEFAULT_STOP_ID`. The loader and dispatcher are constructor arguments so tests can pass fakes. |
-| UI state | `DepartureUiState.kt`: sealed `Loading` / `NoDepartures` / `Loaded` / `Failed`, plus `toUiState()`, `canRefresh()`, `refreshingState()`, `updatedText()` |
-| Repository | `DepartureRepository.kt`: `loadDepartureBoard()` returns a `Result<DepartureBoard>`. `StopList.kt`: `loadStops()` returns a `Result<List<Stop>>` (not used by any screen yet) |
-| Domain logic (pure) | `ServiceQuery.kt` (4am service-day rollover), `DepartureFilter.kt` (next N pickups, skips departures that have already left), `LiveStatus.kt` (delay/cancelled text, and `statusLevel()` for its colour), `DepartureRow.kt` (row mapping, `destinationText()`, `platformLabel()`, `departureText()` for the log, wraps times past 24:00 back to the normal clock), `PlatformLookup.kt` (`platformsByStop()`), `RouteLookup.kt` (`routeLabel()`, `routeLabelsByRoute()`), `LoadError.kt` (`loadErrorFor()`: failure → message), `StopList.kt` (`Stop`, `toStops()`: tells train stations, platforms and stand-alone stops apart), `StopSearch.kt` (`searchStops()`: name search, not used by any screen yet) |
+| UI (Compose) | `MainActivity.kt`, `DepartureScreen.kt` (station header, refresh, list), `DepartureCard.kt` (one departure), `StopSearchBox.kt` (search bar and suggestions, drawn over the departures), `StopSearchActions.kt` (its callbacks), `ui/theme/*` |
+| ViewModel | `DepartureViewModel.kt`: holds `state` (`StateFlow<DepartureUiState>`), loads on creation, `refresh()`. Also holds `DEFAULT_STOP_ID`. The loader and dispatcher are constructor arguments so tests can pass fakes. `StopSearchViewModel.kt`: holds the search `text`, `state` and `selectedStop` as Compose state (so fast typing never loses a letter), and the stop list. |
+| UI state | `DepartureUiState.kt`: sealed `Loading` / `NoDepartures` / `Loaded` / `Failed`, plus `toUiState()`, `canRefresh()`, `refreshingState()`, `updatedText()`. `StopSearchUiState.kt`: sealed `Hidden` / `Loading` / `NoMatches` / `Suggestions` / `Failed`, plus `toSearchUiState()` |
+| Repository | `DepartureRepository.kt`: `loadDepartureBoard()` returns a `Result<DepartureBoard>`. `StopList.kt`: `loadStops()` returns a `Result<List<Stop>>` |
+| Domain logic (pure) | `ServiceQuery.kt` (4am service-day rollover), `DepartureFilter.kt` (next N pickups, skips departures that have already left), `LiveStatus.kt` (delay/cancelled text, and `statusLevel()` for its colour), `DepartureRow.kt` (row mapping, `destinationText()`, `platformLabel()`, `departureText()` for the log, wraps times past 24:00 back to the normal clock), `PlatformLookup.kt` (`platformsByStop()`), `RouteLookup.kt` (`routeLabel()`, `routeLabelsByRoute()`), `LoadError.kt` (`loadErrorFor()`: failure → message), `StopList.kt` (`Stop`, `toStops()`: tells train stations, platforms and stand-alone stops apart; `stopLabel()`: "2419 · Mangere College"), `StopSearch.kt` (`searchStops()`: search by name, stop number or both) |
 | Network | `AtApiClient.kt` (singleton Retrofit, `https://api.at.govt.nz/`), `AtApiService.kt` (endpoints: all stops, stop, stoptrips, tripupdates, route; plus Gson data classes) |
 | Persistence | None |
 
@@ -88,6 +89,17 @@ The `--device` steps are not run in CI.
    screen shows `Loading`. Nothing happens unless `canRefresh(state)`, so repeated taps never
    start parallel loads.
 
+### Stop search
+
+1. The first letter typed downloads AT's whole stop list (`loadStops()`). It's kept in
+   `StopSearchViewModel` while the app is open, so later searches need no download. A failed
+   download shows the error with "Try again".
+2. Each change to the text runs `searchStops()` and shows up to 20 suggestions, as
+   `stopLabel()` text. Many stops share a name, so the number always comes first.
+3. Tapping a suggestion sets `selectedStop`, puts its label in the box and hides the list.
+   Editing the text forgets the choice. The ✕ and the Back button clear the box.
+4. The departures don't use `selectedStop` yet. They stay on `DEFAULT_STOP_ID`.
+
 ## Known limitations / planned work
 
 - The stop ID is hard-coded (`DEFAULT_STOP_ID` in `DepartureViewModel.kt`). The committed
@@ -104,17 +116,20 @@ The `--device` steps are not run in CI.
 - Unit tests in `app/src/test/` cover each pure function: `ServiceQueryTest`,
   `DepartureFilterTest`, `LiveStatusTest`, `DepartureRowTest`, `DepartureUiStateTest`, `LoadErrorTest`,
   `AtApiServiceTest`, `PlatformLookupTest`, `RouteLookupTest`, `StopListTest`, `StopSearchTest`.
-- `DepartureViewModelTest` uses a fake loader and `kotlinx-coroutines-test`
-  (`StandardTestDispatcher` set as Main) to check loading, errors and refresh.
+- `DepartureViewModelTest` and `StopSearchViewModelTest` use a fake loader and `kotlinx-coroutines-test`
+  (`StandardTestDispatcher` set as Main) to check loading, errors, refresh and search.
 - Tests use fixed sample JSON copied from real AT responses, never live network calls.
-- Screen tests (`app/src/androidTest/.../DepartureScreenTest.kt`) draw `DepartureScreen` with
-  fixed states via `createComposeRule`. No network. (The v2 rule needs Compose 1.11+; the
+- Screen tests (`DepartureScreenTest.kt` and `StopSearchBoxTest.kt` in `app/src/androidTest/`)
+  draw `DepartureScreen` and `StopSearchBox` with fixed states via `createComposeRule`. No network. (The v2 rule needs Compose 1.11+; the
   current BOM gives 1.10.4.)
 - Smoke test (`.maestro/smoke.yaml`, Maestro) opens the real app against live AT data and passes
   on the station name ("Maungawhau") or "No departures to show". It also taps Refresh and
   rotates to landscape and back, checking the board stays on screen.
 - Offline test (`.maestro/offline.yaml`, Maestro) turns on airplane mode, pulls to refresh and
   checks the board stays with the error message, then recovers. Skipped when nothing is running.
+- Search test (`.maestro/search.yaml`, Maestro) searches by name and number, taps a suggestion
+  and clears the box. It types through `.maestro/helpers/type-in-search.yaml`, which closes the
+  emulator keyboard's stylus tutorial if it pops up.
 - Run all of them with `./scripts/check.sh --device`.
 - When adding logic, keep it in pure top-level functions with a matching unit test.
 
