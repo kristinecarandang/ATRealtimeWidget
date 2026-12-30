@@ -1,6 +1,6 @@
 # Handoff: what's done and what's next
 
-Last updated: 2026-12-30 (after PR #22, stop list)
+Last updated: 2026-12-30 (after PR #25, departure layout)
 
 ## Done
 
@@ -25,6 +25,9 @@ Last updated: 2026-12-30 (after PR #22, stop list)
 | #19 | UI tests: 10 Compose screen tests, a Maestro smoke test, and `scripts/check.sh` to run all checks in order (`./scripts/check.sh --device` includes the screen and smoke tests). |
 | #20 | Rotation: the board stays on screen when the phone rotates (state moved into `DepartureViewModel`, with 4 unit tests and a rotation check in the Maestro smoke test). Default stop changed to Maungawhau (`136-2d5b76e2`), which has both train lines. |
 | #22 | Stop list (1a): the app can download every AT stop with its name, ID and stop number, and tell train stations, platforms and stand-alone stops apart. Nothing on screen uses it yet. |
+| #23 | Docs updated for the stop list. |
+| #24 | Stop search (1b): `searchStops()` finds stops by partial name, train stations first, platforms and placeholders hidden, 20 at most. Nothing on screen uses it yet. |
+| #25 | New departure layout: a card per departure with the status in colour and the platform in a pill. The big Refresh button is replaced by pull-to-refresh and a small icon. Departures stay on screen while refreshing and if a refresh fails. Added a Maestro offline test. |
 
 ## Next steps (suggested order)
 
@@ -33,11 +36,9 @@ One branch each. Give the plan for a step before starting it.
 **Feature 1: search for a station by name**
 
 - ~~1a. `features/stop-list`: get all stops from AT.~~ Done in #22.
-- 1b. `features/stop-search`: filter the list as the user types. Partial names match,
-  capitals don't matter, and platforms don't show up as separate stations. Unit tests,
-  including no match and similar names.
-- 1c. `features/stop-search-screen`: text box with suggestions to tap, plus loading, error
-  and "No matches" states. Compose screen tests.
+- ~~1b. `features/stop-search`: filter the list as the user types.~~ Done in #24.
+- 1c. `features/stop-search-screen`: search bar fixed at the top with a clear (✕) button and
+  suggestions to tap, by name or stop number, plus loading, error and "No matches" states. Compose screen tests.
 
 **Feature 2: confirm and save the station**
 
@@ -88,13 +89,14 @@ Optional, any time:
   - `vehicle_type` is missing on 543 stops.
   - Many stops share a name (e.g. two "Mangere College"), so show the stop number too.
   - 23 stops are placeholders called "Reserved for future project".
+- "Mt Eden" and "Mount Eden" give different search results, because AT uses both spellings.
 - Maestro is installed with its own installer in `~/.maestro` (Homebrew refused because the
   Mac's Command Line Tools were out of date).
 - Keep `agp = "9.4.1"` in `gradle/libs.versions.toml`.
 - Never print or commit `AT_API_KEY`.
 - Before every push, with the emulator running, run:
   `./scripts/check.sh --device`
-  It runs detekt, unit tests, lint, the screen tests, reinstall and the Maestro smoke test
+  It runs detekt, unit tests, lint, the screen tests, reinstall and the Maestro tests
   in order, and must end with "All checks passed". (`./scripts/check.sh` without
   `--device` runs only the three CI checks.)
 - Lint currently shows 0 errors and 6 warnings, all "a newer version is available"
