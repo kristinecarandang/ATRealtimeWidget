@@ -22,6 +22,7 @@ These are the checks CI runs on every PR to `main` (`.github/workflows/pr-checks
                               #   ./gradlew connectedDebugAndroidTest  (screen tests)
                               #   ./gradlew installDebug
                               #   maestro test .maestro/smoke.yaml     (smoke test, live AT data)
+                              #   maestro test .maestro/offline.yaml   (loses and regains internet)
 ```
 
 The `--device` steps are not run in CI.
@@ -43,11 +44,11 @@ The `--device` steps are not run in CI.
 
 | Layer | Files |
 |---|---|
-| UI (Compose) | `MainActivity.kt`, `DepartureScreen.kt`, `ui/theme/*` |
+| UI (Compose) | `MainActivity.kt`, `DepartureScreen.kt` (station header, refresh, list), `DepartureCard.kt` (one departure), `ui/theme/*` |
 | ViewModel | `DepartureViewModel.kt`: holds `state` (`StateFlow<DepartureUiState>`), loads on creation, `refresh()`. Also holds `DEFAULT_STOP_ID`. The loader and dispatcher are constructor arguments so tests can pass fakes. |
-| UI state | `DepartureUiState.kt`: sealed `Loading` / `NoDepartures` / `Loaded` / `Failed`, plus `toUiState()` |
+| UI state | `DepartureUiState.kt`: sealed `Loading` / `NoDepartures` / `Loaded` / `Failed`, plus `toUiState()`, `canRefresh()`, `refreshingState()`, `updatedText()` |
 | Repository | `DepartureRepository.kt`: `loadDepartureBoard()` returns a `Result<DepartureBoard>`. `StopList.kt`: `loadStops()` returns a `Result<List<Stop>>` (not used by any screen yet) |
-| Domain logic (pure) | `ServiceQuery.kt` (4am service-day rollover), `DepartureFilter.kt` (next N pickups, skips departures that have already left), `LiveStatus.kt` (delay/cancelled text), `DepartureRow.kt` (row mapping, `departureText()`, `platformLabel()`, wraps times past 24:00 back to the normal clock), `PlatformLookup.kt` (`platformsByStop()`), `RouteLookup.kt` (`routeLabel()`, `routeLabelsByRoute()`), `LoadError.kt` (`loadErrorFor()`: failure → message), `StopList.kt` (`Stop`, `toStops()`: tells train stations, platforms and stand-alone stops apart) |
+| Domain logic (pure) | `ServiceQuery.kt` (4am service-day rollover), `DepartureFilter.kt` (next N pickups, skips departures that have already left), `LiveStatus.kt` (delay/cancelled text, and `statusLevel()` for its colour), `DepartureRow.kt` (row mapping, `destinationText()`, `platformLabel()`, `departureText()` for the log, wraps times past 24:00 back to the normal clock), `PlatformLookup.kt` (`platformsByStop()`), `RouteLookup.kt` (`routeLabel()`, `routeLabelsByRoute()`), `LoadError.kt` (`loadErrorFor()`: failure → message), `StopList.kt` (`Stop`, `toStops()`: tells train stations, platforms and stand-alone stops apart), `StopSearch.kt` (`searchStops()`: name search, not used by any screen yet) |
 | Network | `AtApiClient.kt` (singleton Retrofit, `https://api.at.govt.nz/`), `AtApiService.kt` (endpoints: all stops, stop, stoptrips, tripupdates, route; plus Gson data classes) |
 | Persistence | None |
 
@@ -71,17 +72,21 @@ The `--device` steps are not run in CI.
      `route_short_name` only when `route_type` is 3 (bus), otherwise null.
    - A failed platform or route lookup just means no label; the board still loads.
 3. Each trip goes through `toDepartureRow(trip, live, platform, route)` to build the
-   `DepartureBoard`. The screen shows `departureText(row)` on the left (time, route if
-   any, destination, status) and `platformLabel()` in a fixed-width column on the right.
+   `DepartureBoard`. Each row is a `DepartureCard`: time on the left, `destinationText()`
+   (route if any, then destination, on one line) with the coloured status below it, and
+   `platformLabel()` in a pill on the right. Green: on time. Amber: 1 to 4 min late, or
+   early. Red: 5+ min late or cancelled. Grey: no live data.
 4. Any other failure is logged and returned as `Result.failure` (cancellation is rethrown,
    not treated as an error).
-5. `toUiState(result)` produces `Loaded`, `NoDepartures`, or `Failed(loadErrorFor(e))`:
+5. `toUiState(result, nowMillis, previous)` produces `Loaded`, `NoDepartures`, or `Failed(loadErrorFor(e))`:
    `IOException` (no internet, timeout) → "No internet connection", `HttpException` (AT
    error code) → "Couldn't reach Auckland Transport", anything else → "Something went
    wrong". The ViewModel updates `state` and `DepartureScreen` recomposes.
-6. The Refresh button under the board calls `viewModel.refresh()`. If `canRefresh(state)`
-   (anything but `Loading`), it sets `Loading` and loads again. The button is also disabled
-   while loading, so repeated taps never start parallel loads.
+6. Pulling down, or the icon beside the station name, calls `viewModel.refresh()`. A board
+   already on screen stays there while refreshing (`Loaded.isRefreshing`), and if the refresh
+   fails it still stays, with the error above it (`Loaded.refreshError`). With no board, the
+   screen shows `Loading`. Nothing happens unless `canRefresh(state)`, so repeated taps never
+   start parallel loads.
 
 ## Known limitations / planned work
 
@@ -98,7 +103,7 @@ The `--device` steps are not run in CI.
 
 - Unit tests in `app/src/test/` cover each pure function: `ServiceQueryTest`,
   `DepartureFilterTest`, `LiveStatusTest`, `DepartureRowTest`, `DepartureUiStateTest`, `LoadErrorTest`,
-  `AtApiServiceTest`, `PlatformLookupTest`, `RouteLookupTest`, `StopListTest`.
+  `AtApiServiceTest`, `PlatformLookupTest`, `RouteLookupTest`, `StopListTest`, `StopSearchTest`.
 - `DepartureViewModelTest` uses a fake loader and `kotlinx-coroutines-test`
   (`StandardTestDispatcher` set as Main) to check loading, errors and refresh.
 - Tests use fixed sample JSON copied from real AT responses, never live network calls.
@@ -108,6 +113,8 @@ The `--device` steps are not run in CI.
 - Smoke test (`.maestro/smoke.yaml`, Maestro) opens the real app against live AT data and passes
   on the station name ("Maungawhau") or "No departures to show". It also taps Refresh and
   rotates to landscape and back, checking the board stays on screen.
+- Offline test (`.maestro/offline.yaml`, Maestro) turns on airplane mode, pulls to refresh and
+  checks the board stays with the error message, then recovers. Skipped when nothing is running.
 - Run all of them with `./scripts/check.sh --device`.
 - When adding logic, keep it in pure top-level functions with a matching unit test.
 
