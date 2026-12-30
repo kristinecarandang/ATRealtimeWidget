@@ -46,9 +46,9 @@ The `--device` steps are not run in CI.
 | UI (Compose) | `MainActivity.kt`, `DepartureScreen.kt`, `ui/theme/*` |
 | ViewModel | `DepartureViewModel.kt`: holds `state` (`StateFlow<DepartureUiState>`), loads on creation, `refresh()`. Also holds `DEFAULT_STOP_ID`. The loader and dispatcher are constructor arguments so tests can pass fakes. |
 | UI state | `DepartureUiState.kt`: sealed `Loading` / `NoDepartures` / `Loaded` / `Failed`, plus `toUiState()` |
-| Repository | `DepartureRepository.kt`: `loadDepartureBoard()` returns a `Result<DepartureBoard>` |
-| Domain logic (pure) | `ServiceQuery.kt` (4am service-day rollover), `DepartureFilter.kt` (next N pickups, skips departures that have already left), `LiveStatus.kt` (delay/cancelled text), `DepartureRow.kt` (row mapping, `departureText()`, `platformLabel()`, wraps times past 24:00 back to the normal clock), `PlatformLookup.kt` (`platformsByStop()`), `RouteLookup.kt` (`routeLabel()`, `routeLabelsByRoute()`), `LoadError.kt` (`loadErrorFor()`: failure → message) |
-| Network | `AtApiClient.kt` (singleton Retrofit, `https://api.at.govt.nz/`), `AtApiService.kt` (endpoints: stop, stoptrips, tripupdates, route; plus Gson data classes) |
+| Repository | `DepartureRepository.kt`: `loadDepartureBoard()` returns a `Result<DepartureBoard>`. `StopList.kt`: `loadStops()` returns a `Result<List<Stop>>` (not used by any screen yet) |
+| Domain logic (pure) | `ServiceQuery.kt` (4am service-day rollover), `DepartureFilter.kt` (next N pickups, skips departures that have already left), `LiveStatus.kt` (delay/cancelled text), `DepartureRow.kt` (row mapping, `departureText()`, `platformLabel()`, wraps times past 24:00 back to the normal clock), `PlatformLookup.kt` (`platformsByStop()`), `RouteLookup.kt` (`routeLabel()`, `routeLabelsByRoute()`), `LoadError.kt` (`loadErrorFor()`: failure → message), `StopList.kt` (`Stop`, `toStops()`: tells train stations, platforms and stand-alone stops apart) |
+| Network | `AtApiClient.kt` (singleton Retrofit, `https://api.at.govt.nz/`), `AtApiService.kt` (endpoints: all stops, stop, stoptrips, tripupdates, route; plus Gson data classes) |
 | Persistence | None |
 
 ## Data flow
@@ -98,7 +98,7 @@ The `--device` steps are not run in CI.
 
 - Unit tests in `app/src/test/` cover each pure function: `ServiceQueryTest`,
   `DepartureFilterTest`, `LiveStatusTest`, `DepartureRowTest`, `DepartureUiStateTest`, `LoadErrorTest`,
-  `AtApiServiceTest`, `PlatformLookupTest`, `RouteLookupTest`.
+  `AtApiServiceTest`, `PlatformLookupTest`, `RouteLookupTest`, `StopListTest`.
 - `DepartureViewModelTest` uses a fake loader and `kotlinx-coroutines-test`
   (`StandardTestDispatcher` set as Main) to check loading, errors and refresh.
 - Tests use fixed sample JSON copied from real AT responses, never live network calls.

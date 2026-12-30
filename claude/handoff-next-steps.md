@@ -1,6 +1,6 @@
 # Handoff: what's done and what's next
 
-Last updated: 2026-12-16 (after PR #20, keep state on rotation)
+Last updated: 2026-12-30 (after PR #22, stop list)
 
 ## Done
 
@@ -24,13 +24,34 @@ Last updated: 2026-12-16 (after PR #20, keep state on rotation)
 | #18 | Fix: when AT has no trips for the stop (it replies 404 instead of an empty list), the screen shows "No departures to show" instead of "Couldn't reach Auckland Transport". |
 | #19 | UI tests: 10 Compose screen tests, a Maestro smoke test, and `scripts/check.sh` to run all checks in order (`./scripts/check.sh --device` includes the screen and smoke tests). |
 | #20 | Rotation: the board stays on screen when the phone rotates (state moved into `DepartureViewModel`, with 4 unit tests and a rotation check in the Maestro smoke test). Default stop changed to Maungawhau (`136-2d5b76e2`), which has both train lines. |
+| #22 | Stop list (1a): the app can download every AT stop with its name, ID and stop number, and tell train stations, platforms and stand-alone stops apart. Nothing on screen uses it yet. |
 
 ## Next steps (suggested order)
 
-1. **Stop picker.** Let the user choose the stop instead of the hard-coded
-   `DEFAULT_STOP_ID` (now in `DepartureViewModel.kt`, which already takes `stopId` as a
-   constructor argument).
-2. **Home screen widget (Glance).** The widget the project is named after.
+One branch each. Give the plan for a step before starting it.
+
+**Feature 1: search for a station by name**
+
+- ~~1a. `features/stop-list`: get all stops from AT.~~ Done in #22.
+- 1b. `features/stop-search`: filter the list as the user types. Partial names match,
+  capitals don't matter, and platforms don't show up as separate stations. Unit tests,
+  including no match and similar names.
+- 1c. `features/stop-search-screen`: text box with suggestions to tap, plus loading, error
+  and "No matches" states. Compose screen tests.
+
+**Feature 2: confirm and save the station**
+
+- 2a. `features/confirm-stop`: confirm button that loads the chosen stop, disabled until one
+  is selected. It replaces the hard-coded `DEFAULT_STOP_ID` (`DepartureViewModel` already
+  takes `stopId` as a constructor argument). Screen tests.
+- 2b. `features/save-stop`: remember the choice after the app closes, with a "Change station"
+  option. Check whether AT stop IDs change between timetable versions; if they do, a saved
+  stop must still work after an update. Unit tests, and update the Maestro smoke test.
+- 2c. `features/arrival-times`: show arrival and departure on each row. The app currently
+  skips trains that end at the stop, so ask how those arrivals should appear. Unit tests,
+  including after-midnight times.
+
+Out of scope for now: destination picker and home screen widget (Glance).
 
 Optional, any time:
 
@@ -59,6 +80,14 @@ Optional, any time:
 - AT's stoptrips returns 404, not an empty list, when nothing runs (e.g. late at night or
   during rail maintenance; seen at Onehunga, and the same can happen at Maungawhau). Only
   that call treats 404 as "no trips".
+- AT's stop list (`gtfs/v3/stops`, checked 2026-12-30) has 7,026 entries and is about 0.2 MB
+  to download. AT's name filter only matches the exact full name, including capitals, so
+  searching has to happen on the phone.
+  - Train station: `location_type` 1 and `vehicle_type` 2. Platform or bay: has a
+    `parent_station`. Everything else is a stand-alone stop or a bus/ferry station.
+  - `vehicle_type` is missing on 543 stops.
+  - Many stops share a name (e.g. two "Mangere College"), so show the stop number too.
+  - 23 stops are placeholders called "Reserved for future project".
 - Maestro is installed with its own installer in `~/.maestro` (Homebrew refused because the
   Mac's Command Line Tools were out of date).
 - Keep `agp = "9.4.1"` in `gradle/libs.versions.toml`.
