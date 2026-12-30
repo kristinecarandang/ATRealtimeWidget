@@ -11,7 +11,8 @@ data class DepartureRow(
     val destination: String,
     val status: String,
     val platform: String? = null,
-    val route: String? = null
+    val route: String? = null,
+    val statusLevel: StatusLevel = StatusLevel.NoLiveData
 )
 
 fun toDepartureRow(
@@ -25,13 +26,18 @@ fun toDepartureRow(
         destination = trip.stopHeadsign ?: trip.tripHeadsign ?: "Unknown destination",
         status = describe(live),
         platform = platform,
-        route = route
+        route = route,
+        statusLevel = statusLevel(live)
     )
 
-// The left-hand text of a row: time, route (if any), destination, status.
-// With no route, this is "08:14   ONEHUNGA   on time".
+// The whole row as one line of text, for the log: time, route (if any), destination, status.
+// With no route, this is "08:14   ONEHUNGA   On time".
 fun departureText(row: DepartureRow): String =
     listOfNotNull(row.time, row.route, row.destination, row.status).joinToString("   ")
+
+// The destination, with the bus route number in front if there is one: "38 · ONEHUNGA".
+fun destinationText(row: DepartureRow): String =
+    listOfNotNull(row.route, row.destination).joinToString(" · ")
 
 // "1" -> "Pl. 1". No platform -> empty text, so the column stays blank.
 fun platformLabel(platform: String?): String = if (platform == null) "" else "Pl. $platform"
